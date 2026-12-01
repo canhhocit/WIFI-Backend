@@ -115,4 +115,20 @@ public interface GuestSessionRepository extends JpaRepository<GuestSession, Long
 
     @Query("SELECT s.location.id, COUNT(s), COALESCE(SUM(s.bytesDownloaded + s.bytesUploaded), 0) FROM GuestSession s WHERE s.location.id IS NOT NULL AND s.createdAt >= :start AND s.createdAt < :end GROUP BY s.location.id")
     List<Object[]> sumSessionStatsGroupByLocationBetween(@Param("start") Instant start, @Param("end") Instant end);
+
+    @Query("SELECT COUNT(s) FROM GuestSession s WHERE s.createdAt < :cutoff AND s.status IN (com.wificaptive.sessions.entity.SessionStatus.EXPIRED, com.wificaptive.sessions.entity.SessionStatus.REVOKED, com.wificaptive.sessions.entity.SessionStatus.FAILED, com.wificaptive.sessions.entity.SessionStatus.PENDING)")
+    long countArchivableSessionsBefore(@Param("cutoff") Instant cutoff);
+
+    @Query("SELECT s.id, s.sessionToken, l.id, l.name, d.id, s.macAddress, s.ipAddress, s.guestName, s.guestContact, s.status, " +
+           "s.authorizedAt, s.expiresAt, s.revokedAt, s.revokedBy, s.revokeReason, s.failureReason, s.bytesDownloaded, s.bytesUploaded, s.createdAt " +
+           "FROM GuestSession s LEFT JOIN s.location l LEFT JOIN s.device d " +
+           "WHERE s.createdAt < :cutoff AND s.id > :lastId " +
+           "AND s.status IN (com.wificaptive.sessions.entity.SessionStatus.EXPIRED, com.wificaptive.sessions.entity.SessionStatus.REVOKED, com.wificaptive.sessions.entity.SessionStatus.FAILED, com.wificaptive.sessions.entity.SessionStatus.PENDING) " +
+           "ORDER BY s.id ASC")
+    List<Object[]> findArchivableSessionChunk(@Param("cutoff") Instant cutoff, @Param("lastId") Long lastId, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @Query("DELETE FROM GuestSession s WHERE s.id IN :ids")
+    int deleteByIds(@Param("ids") java.util.Collection<Long> ids);
 }

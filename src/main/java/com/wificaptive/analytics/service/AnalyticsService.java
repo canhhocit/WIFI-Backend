@@ -6,6 +6,7 @@ import com.wificaptive.analytics.dto.DashboardOverviewDto;
 import com.wificaptive.analytics.dto.DeviceTopologySummaryDto;
 import com.wificaptive.analytics.dto.HourlyTrendDto;
 import com.wificaptive.analytics.dto.LocationAnalyticsDto;
+import com.wificaptive.archive.repository.DailyLocationSessionStatsRepository;
 import com.wificaptive.devices.entity.NetworkDevice;
 import com.wificaptive.devices.repository.DeviceRepository;
 import com.wificaptive.devices.repository.NetworkDeviceRepository;
@@ -33,6 +34,13 @@ public class AnalyticsService {
     private final NetworkDeviceRepository networkDeviceRepository;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
+
+    @Autowired(required = false)
+    private DailyLocationSessionStatsRepository dailyStatsRepository;
+
+    public void setDailyStatsRepository(DailyLocationSessionStatsRepository dailyStatsRepository) {
+        this.dailyStatsRepository = dailyStatsRepository;
+    }
 
     private volatile CachedOverview cachedOverview;
     private static final long OVERVIEW_CACHE_TTL_MS = 15000; // 15s cache protects database under concurrent admin dashboard traffic
@@ -98,7 +106,8 @@ public class AnalyticsService {
         java.time.ZoneId vnZone = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
         Instant startOfToday = java.time.LocalDate.now(vnZone).atStartOfDay(vnZone).toInstant();
 
-        long totalSessions = sessionRepository.count();
+        long totalSessions = sessionRepository.count()
+                + (dailyStatsRepository != null ? safeLong(dailyStatsRepository.sumAllSessions()) : 0L);
         long activeSessions = sessionRepository.countActiveSessions(now);
         long todaySessions = sessionRepository.countSessionsSince(startOfToday);
         long totalLocations = locationRepository.countByDeletedFalse();
@@ -108,7 +117,7 @@ public class AnalyticsService {
                 .count();
         long totalDevices = deviceRepository.count();
 
-        // Status breakdown
+        // Status breakdown (gộp dữ liệu nóng guest_sessions + dữ liệu đã nén daily_location_session_stats)
         Map<String, Long> statusMap = new LinkedHashMap<>();
         for (SessionStatus status : SessionStatus.values()) {
             statusMap.put(status.name(), 0L);
@@ -116,20 +125,37 @@ public class AnalyticsService {
         List<Object[]> statusCounts = sessionRepository.countSessionsByStatusGroup();
         for (Object[] row : statusCounts) {
             if (row[0] != null && row[1] != null) {
-                statusMap.put(row[0].toString(), ((Number) row[1]).longValue());
+                statusMap.merge(row[0].toString(), ((Number) row[1]).longValue(), Long::sum);
+            }
+        }
+        if (dailyStatsRepository != null) {
+            for (Object[] row : dailyStatsRepository.sumSessionsByStatusGroup()) {
+                if (row[0] != null && row[1] != null) {
+                    statusMap.merge(row[0].toString(), ((Number) row[1]).longValue(), Long::sum);
+                }
             }
         }
 
-        // Location breakdown
-        List<LocationAnalyticsDto> locationDistribution = new ArrayList<>();
+        // Location breakdown (gộp dữ liệu nóng + đã nén)
+        Map<String, Long> locationTotals = new LinkedHashMap<>();
         List<Object[]> locationCounts = sessionRepository.countSessionsByLocation();
         for (Object[] row : locationCounts) {
             if (row[0] != null && row[1] != null) {
-                String locName = (String) row[0];
-                long count = ((Number) row[1]).longValue();
-                double pct = totalSessions > 0 ? ((double) count / totalSessions) * 100.0 : 0.0;
-                locationDistribution.add(new LocationAnalyticsDto(locName, count, Math.round(pct * 10.0) / 10.0));
+                locationTotals.merge((String) row[0], ((Number) row[1]).longValue(), Long::sum);
             }
+        }
+        if (dailyStatsRepository != null) {
+            for (Object[] row : dailyStatsRepository.sumSessionsGroupByLocationName()) {
+                if (row[0] != null && row[1] != null) {
+                    locationTotals.merge((String) row[0], ((Number) row[1]).longValue(), Long::sum);
+                }
+            }
+        }
+        List<LocationAnalyticsDto> locationDistribution = new ArrayList<>();
+        for (Map.Entry<String, Long> entry : locationTotals.entrySet()) {
+            long count = entry.getValue();
+            double pct = totalSessions > 0 ? ((double) count / totalSessions) * 100.0 : 0.0;
+            locationDistribution.add(new LocationAnalyticsDto(entry.getKey(), count, Math.round(pct * 10.0) / 10.0));
         }
 
         DashboardOverviewDto dto = new DashboardOverviewDto();
@@ -235,10 +261,10 @@ public class AnalyticsService {
     public List<AuthFunnelStepDto> getAuthenticationFunnel() {
         Instant now = Instant.now();
 
-        long step1 = sessionRepository.count();
-        long step2 = sessionRepository.countSessionsNotPending();
-        long step3 = sessionRepository.countSessionsWithOtp();
-        long step4 = sessionRepository.countSessionsAuthenticated();
+        long step1 = sessionRepository.count() + (dailyStatsRepository != null ? safeLong(dailyStatsRepository.sumAllSessions()) : 0L);
+        long step2 = sessionRepository.countSessionsNotPending() + (dailyStatsRepository != null ? safeLong(dailyStatsRepository.sumSessionsNotPending()) : 0L);
+        long step3 = sessionRepository.countSessionsWithOtp() + (dailyStatsRepository != null ? safeLong(dailyStatsRepository.sumSessionsWithOtp()) : 0L);
+        long step4 = sessionRepository.countSessionsAuthenticated() + (dailyStatsRepository != null ? safeLong(dailyStatsRepository.sumSessionsAuthenticated()) : 0L);
         long step5 = sessionRepository.countActiveSessions(now);
 
         long[] counts = {step1, step2, step3, step4, step5};
@@ -262,5 +288,9 @@ public class AnalyticsService {
             result.add(new AuthFunnelStepDto(i + 1, names[i], counts[i], retentionPct, dropPct));
         }
         return result;
+    }
+
+    private long safeLong(Long val) {
+        return val != null ? val : 0L;
     }
 }

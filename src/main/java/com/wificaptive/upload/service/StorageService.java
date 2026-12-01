@@ -1,7 +1,11 @@
 package com.wificaptive.upload.service;
 
+import com.wificaptive.upload.dto.ArchiveObjectRef;
 import com.wificaptive.upload.dto.UploadResponseDto;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.io.InputStream;
+import java.nio.file.Path;
 
 public interface StorageService {
 
@@ -13,6 +17,21 @@ public interface StorageService {
      * @return Thông tin tệp đã lưu kèm URL truy cập trực tiếp
      */
     UploadResponseDto store(MultipartFile file, String category);
+
+    /**
+     * Tải lên tệp nén lưu trữ lịch sử (.zip) lên MinIO (hoặc thư mục cục bộ khi MinIO tắt).
+     */
+    ArchiveObjectRef storeArchiveFile(Path archiveFile, String objectKey, String contentType);
+
+    /**
+     * Mở luồng đọc tệp nén lưu trữ lịch sử từ MinIO hoặc thư mục cục bộ.
+     */
+    InputStream openArchiveStream(String storageType, String bucketName, String objectKey);
+
+    /**
+     * Xóa tệp nén lưu trữ lịch sử khỏi MinIO hoặc thư mục cục bộ khi quá hạn bảo lưu.
+     */
+    boolean deleteArchiveObject(String storageType, String bucketName, String objectKey);
 
     /**
      * Xóa tệp khỏi hệ thống lưu trữ.

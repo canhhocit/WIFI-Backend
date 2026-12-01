@@ -84,6 +84,34 @@ app:
     port: ${RADIUS_PORT:1812}
     acct-port: ${RADIUS_ACCT_PORT:1813}
 
+  # Nén lịch sử dữ liệu thành ZIP lên MinIO & Dọn DB cuối tháng
+  archive:
+    enabled: ${LOG_ARCHIVE_ENABLED:true}
+    cron: ${LOG_ARCHIVE_CRON:0 0 2 L * *}
+    purge-expired-cron: ${LOG_ARCHIVE_MINIO_PURGE_CRON:0 30 3 * * *}
+    zone: ${LOG_ARCHIVE_ZONE:Asia/Ho_Chi_Minh}
+    batch-size: ${LOG_ARCHIVE_BATCH_SIZE:2000}
+    access-log-hot-days: ${LOG_ARCHIVE_ACCESS_LOG_HOT_DAYS:30}
+    access-log-minio-days: ${LOG_ARCHIVE_ACCESS_LOG_MINIO_DAYS:365}
+    gateway-tx-hot-days: ${LOG_ARCHIVE_GATEWAY_TX_HOT_DAYS:15}
+    gateway-tx-minio-days: ${LOG_ARCHIVE_GATEWAY_TX_MINIO_DAYS:180}
+    audit-event-hot-days: ${LOG_ARCHIVE_AUDIT_EVENT_HOT_DAYS:30}
+    audit-event-minio-days: ${LOG_ARCHIVE_AUDIT_EVENT_MINIO_DAYS:365}
+    guest-session-hot-days: ${LOG_ARCHIVE_GUEST_SESSION_HOT_DAYS:30}
+    guest-session-minio-days: ${LOG_ARCHIVE_GUEST_SESSION_MINIO_DAYS:365}
+    remembered-device-grace-days: ${LOG_ARCHIVE_REMEMBERED_DEVICE_GRACE_DAYS:7}
+    portal-template-max-versions: ${LOG_ARCHIVE_PORTAL_TEMPLATE_MAX_VERSIONS:20}
+
+  # Tích hợp OpenSearch / Elasticsearch Log Pipeline (Tra cứu nhanh nhật ký truy cập 12 tháng)
+  opensearch:
+    enabled: ${OPENSEARCH_ENABLED:false}
+    uris: ${OPENSEARCH_URIS:http://manage-wifi-opensearch:9200}
+    username: ${OPENSEARCH_USERNAME:}
+    password: ${OPENSEARCH_PASSWORD:}
+    insecure-ssl: ${OPENSEARCH_INSECURE_SSL:false}
+    index-prefix: ${OPENSEARCH_INDEX_PREFIX:wifi-access-logs}
+    retention-days: ${OPENSEARCH_RETENTION_DAYS:365}
+
 management:
   endpoints:
     web:

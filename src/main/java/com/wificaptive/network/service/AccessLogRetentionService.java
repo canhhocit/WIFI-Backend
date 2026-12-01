@@ -27,6 +27,9 @@ public class AccessLogRetentionService {
     private final AccessLogRetentionRepository retentionRepository;
     private final DistributedLockService lockService;
 
+    @Autowired(required = false)
+    private OpenSearchLogService openSearchLogService;
+
     @Autowired
     public AccessLogRetentionService(AccessLogRetentionRepository retentionRepository,
                                      DistributedLockService lockService) {
@@ -36,6 +39,10 @@ public class AccessLogRetentionService {
 
     public AccessLogRetentionService(AccessLogRetentionRepository retentionRepository) {
         this(retentionRepository, new DistributedLockService(null));
+    }
+
+    public void setOpenSearchLogService(OpenSearchLogService openSearchLogService) {
+        this.openSearchLogService = openSearchLogService;
     }
 
     public AccessLogRetention recordSessionCompletion(
@@ -72,6 +79,9 @@ public class AccessLogRetentionService {
         record.setRetainedUntil(record.getAuthenticatedAt().plus(365, ChronoUnit.DAYS));
 
         AccessLogRetention saved = retentionRepository.save(record);
+        if (openSearchLogService != null) {
+            openSearchLogService.enqueue(saved);
+        }
         log.info("Recorded 12-month legal access log id {} for session {} (MAC: {}, retained until {})",
                 saved.getId(), sessionId, clientMac, saved.getRetainedUntil());
         return saved;
@@ -85,6 +95,30 @@ public class AccessLogRetentionService {
             Instant endDate,
             Pageable pageable
     ) {
+        return searchLogs(clientMac, locationId, startDate, endDate, pageable, "AUTO");
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AccessLogRetentionDto> searchLogs(
+            String clientMac,
+            Long locationId,
+            Instant startDate,
+            Instant endDate,
+            Pageable pageable,
+            String source
+    ) {
+        String mode = (source != null && !source.isBlank()) ? source.trim().toUpperCase() : "AUTO";
+        if ("OPENSEARCH".equals(mode) && openSearchLogService != null) {
+            return openSearchLogService.searchLogs(clientMac, locationId, startDate, endDate, pageable);
+        }
+        if ("AUTO".equals(mode) && openSearchLogService != null && openSearchLogService.isEnabled()) {
+            try {
+                return openSearchLogService.searchLogs(clientMac, locationId, startDate, endDate, pageable);
+            } catch (Exception e) {
+                log.warn("[AccessLogRetentionService] OpenSearch query failed, falling back to PostgreSQL: {}", e.getMessage());
+            }
+        }
+
         String cleanMac = (clientMac != null && !clientMac.isBlank()) ? clientMac.trim() : null;
         Instant effectiveStart = startDate != null ? startDate : Instant.ofEpochMilli(0L);
         Instant effectiveEnd = endDate != null ? endDate : Instant.now().plus(3650, ChronoUnit.DAYS);

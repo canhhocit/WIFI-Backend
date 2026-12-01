@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -36,5 +37,15 @@ public interface AccessLogRetentionRepository extends JpaRepository<AccessLogRet
     int deleteByRetainedUntilBefore(@Param("cutoff") Instant cutoff);
 
     long countByLocationId(Long locationId);
+
+    long countByAuthenticatedAtBefore(Instant cutoff);
+
+    @Query("SELECT l FROM AccessLogRetention l WHERE l.authenticatedAt < :cutoff AND l.id > :lastId ORDER BY l.id ASC")
+    List<AccessLogRetention> findArchiveChunk(@Param("cutoff") Instant cutoff, @Param("lastId") Long lastId, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @Query("DELETE FROM AccessLogRetention l WHERE l.id IN :ids")
+    int deleteByIds(@Param("ids") Collection<Long> ids);
 }
 

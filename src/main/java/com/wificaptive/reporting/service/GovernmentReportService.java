@@ -1,6 +1,7 @@
 package com.wificaptive.reporting.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.wificaptive.archive.repository.DailyLocationSessionStatsRepository;
 import com.wificaptive.devices.entity.NetworkDevice;
 import com.wificaptive.devices.repository.NetworkDeviceRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -50,6 +51,13 @@ public class GovernmentReportService {
 
     @Autowired(required = false)
     private NetworkDeviceRepository networkDeviceRepository;
+
+    @Autowired(required = false)
+    private DailyLocationSessionStatsRepository dailyStatsRepository;
+
+    public void setDailyStatsRepository(DailyLocationSessionStatsRepository dailyStatsRepository) {
+        this.dailyStatsRepository = dailyStatsRepository;
+    }
 
     public GovernmentReportService(
             WifiLocationRepository locationRepository,
@@ -177,10 +185,24 @@ public class GovernmentReportService {
                 ? Math.round((((double) activeLocations / deployedCount) * 100.0) * 10.0) / 10.0
                 : 0.0;
 
-        // 3. Số lượt truy cập & dung lượng thực tế trong kỳ báo cáo từ guest_sessions
+        // 3. Số lượt truy cập & dung lượng thực tế trong kỳ báo cáo (gộp guest_sessions nóng + daily_location_session_stats đã nén)
+        java.time.LocalDate statsStartDate = window.start().equals(Instant.EPOCH)
+                ? java.time.LocalDate.of(2000, 1, 1)
+                : window.start().atZone(VN_ZONE).toLocalDate();
+        java.time.LocalDate statsEndDate = window.end().atZone(VN_ZONE).toLocalDate().minusDays(1);
+        if (statsEndDate.isBefore(statsStartDate)) {
+            statsEndDate = statsStartDate;
+        }
+
         long totalSessions = sessionRepository.countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(window.start(), window.end());
         Long totalBytesSum = sessionRepository.sumTotalBytesBetween(window.start(), window.end());
         long totalBytes = totalBytesSum != null ? totalBytesSum : 0L;
+        if (dailyStatsRepository != null) {
+            Long archivedSess = dailyStatsRepository.sumSessionsBetween(statsStartDate, statsEndDate);
+            Long archivedBytes = dailyStatsRepository.sumBytesBetween(statsStartDate, statsEndDate);
+            if (archivedSess != null) totalSessions += archivedSess;
+            if (archivedBytes != null) totalBytes += archivedBytes;
+        }
         double dataServedTb = totalBytes / (1024.0 * 1024.0 * 1024.0 * 1024.0);
 
         // 4. Mức độ hài lòng: tính trực tiếp từ survey_responses trong kỳ
@@ -215,8 +237,22 @@ public class GovernmentReportService {
                         Long locId = ((Number) row[0]).longValue();
                         Long count = row[1] != null ? ((Number) row[1]).longValue() : 0L;
                         Long bytes = row[2] != null ? ((Number) row[2]).longValue() : 0L;
-                        locationSessionsMap.put(locId, count);
-                        locationBytesMap.put(locId, bytes);
+                        locationSessionsMap.merge(locId, count, Long::sum);
+                        locationBytesMap.merge(locId, bytes, Long::sum);
+                    }
+                }
+            }
+            if (dailyStatsRepository != null) {
+                List<Object[]> archivedStats = dailyStatsRepository.sumStatsByLocationBetween(statsStartDate, statsEndDate);
+                if (archivedStats != null) {
+                    for (Object[] row : archivedStats) {
+                        if (row != null && row.length >= 3 && row[0] != null) {
+                            Long locId = ((Number) row[0]).longValue();
+                            Long count = row[1] != null ? ((Number) row[1]).longValue() : 0L;
+                            Long bytes = row[2] != null ? ((Number) row[2]).longValue() : 0L;
+                            locationSessionsMap.merge(locId, count, Long::sum);
+                            locationBytesMap.merge(locId, bytes, Long::sum);
+                        }
                     }
                 }
             }

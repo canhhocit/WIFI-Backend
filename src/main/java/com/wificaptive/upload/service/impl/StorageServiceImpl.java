@@ -2,13 +2,17 @@ package com.wificaptive.upload.service.impl;
 
 import com.wificaptive.common.exception.BadRequestException;
 import com.wificaptive.upload.config.MinioProperties;
+import com.wificaptive.upload.dto.ArchiveObjectRef;
 import com.wificaptive.upload.dto.UploadResponseDto;
 import com.wificaptive.upload.service.StorageService;
 import io.minio.BucketExistsArgs;
+import io.minio.GetObjectArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
+import io.minio.StatObjectArgs;
+import io.minio.StatObjectResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -196,6 +200,115 @@ public class StorageServiceImpl implements StorageService {
             }
         }
         return false;
+    }
+
+    @Override
+    public ArchiveObjectRef storeArchiveFile(Path archiveFile, String objectKey, String contentType) {
+        if (archiveFile == null || !Files.exists(archiveFile)) {
+            throw new BadRequestException("Tệp nén lưu trữ không tồn tại.");
+        }
+        String sanitizedKey = sanitizeObjectKey(objectKey);
+        String resolvedContentType = StringUtils.hasText(contentType) ? contentType : "application/zip";
+        try {
+            long sizeBytes = Files.size(archiveFile);
+            if (isMinioActive()) {
+                String bucket = minioProperties.getBucket();
+                boolean found = minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucket).build());
+                if (!found) {
+                    minioClient.makeBucket(MakeBucketArgs.builder().bucket(bucket).build());
+                }
+                try (InputStream is = Files.newInputStream(archiveFile)) {
+                    minioClient.putObject(
+                            PutObjectArgs.builder()
+                                    .bucket(bucket)
+                                    .object(sanitizedKey)
+                                    .stream(is, sizeBytes, -1)
+                                    .contentType(resolvedContentType)
+                                    .build()
+                    );
+                }
+                StatObjectResponse stat = minioClient.statObject(
+                        StatObjectArgs.builder().bucket(bucket).object(sanitizedKey).build()
+                );
+                if (stat == null || stat.size() != sizeBytes) {
+                    throw new IllegalStateException("Xác minh kích thước tệp nén trên MinIO không khớp.");
+                }
+                log.info("Stored archive zip to MinIO: bucket={}, key={}, size={} bytes", bucket, sanitizedKey, sizeBytes);
+                return new ArchiveObjectRef("MINIO", bucket, sanitizedKey, sizeBytes);
+            }
+
+            Path target = resolveLocalArchivePath(sanitizedKey);
+            Files.createDirectories(target.getParent());
+            Files.copy(archiveFile, target, StandardCopyOption.REPLACE_EXISTING);
+            log.info("MinIO disabled — stored archive zip locally at {} ({} bytes)", target, sizeBytes);
+            return new ArchiveObjectRef("LOCAL", "local-fs", sanitizedKey, sizeBytes);
+        } catch (Exception e) {
+            log.error("Failed to store archive file [{}]: {}", sanitizedKey, e.getMessage(), e);
+            throw new IllegalStateException("Không thể lưu tệp nén lên MinIO/Storage: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public InputStream openArchiveStream(String storageType, String bucketName, String objectKey) {
+        String sanitizedKey = sanitizeObjectKey(objectKey);
+        try {
+            if ("MINIO".equalsIgnoreCase(storageType) && minioClient != null) {
+                String bucket = StringUtils.hasText(bucketName) ? bucketName : minioProperties.getBucket();
+                return minioClient.getObject(
+                        GetObjectArgs.builder().bucket(bucket).object(sanitizedKey).build()
+                );
+            }
+            Path localPath = resolveLocalArchivePath(sanitizedKey);
+            if (!Files.exists(localPath)) {
+                throw new BadRequestException("Không tìm thấy tệp nén lưu trữ trên hệ thống.");
+            }
+            return Files.newInputStream(localPath);
+        } catch (BadRequestException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Failed to open archive stream [{} / {}]: {}", storageType, sanitizedKey, e.getMessage(), e);
+            throw new IllegalStateException("Không thể mở luồng tải tệp nén: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public boolean deleteArchiveObject(String storageType, String bucketName, String objectKey) {
+        String sanitizedKey = sanitizeObjectKey(objectKey);
+        try {
+            if ("MINIO".equalsIgnoreCase(storageType) && minioClient != null) {
+                String bucket = StringUtils.hasText(bucketName) ? bucketName : minioProperties.getBucket();
+                minioClient.removeObject(
+                        RemoveObjectArgs.builder().bucket(bucket).object(sanitizedKey).build()
+                );
+                log.info("Deleted expired archive zip from MinIO: bucket={}, key={}", bucket, sanitizedKey);
+                return true;
+            }
+            Path localPath = resolveLocalArchivePath(sanitizedKey);
+            return Files.deleteIfExists(localPath);
+        } catch (Exception e) {
+            log.warn("Failed to delete archive object [{} / {}]: {}", storageType, sanitizedKey, e.getMessage());
+            return false;
+        }
+    }
+
+    private String sanitizeObjectKey(String objectKey) {
+        if (!StringUtils.hasText(objectKey)) {
+            throw new BadRequestException("Đường dẫn lưu trữ không hợp lệ.");
+        }
+        String normalized = objectKey.replace("\\", "/").replaceAll("^/+", "");
+        if (normalized.contains("..")) {
+            throw new BadRequestException("Đường dẫn lưu trữ chứa ký tự không hợp lệ.");
+        }
+        return normalized;
+    }
+
+    private Path resolveLocalArchivePath(String sanitizedKey) {
+        Path base = Paths.get(baseUploadDir).toAbsolutePath().normalize();
+        Path resolved = base.resolve(sanitizedKey).normalize();
+        if (!resolved.startsWith(base)) {
+            throw new BadRequestException("Đường dẫn tệp vượt ngoài thư mục lưu trữ.");
+        }
+        return resolved;
     }
 
     private String inferExtension(String contentType) {

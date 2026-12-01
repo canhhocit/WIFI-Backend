@@ -1,6 +1,7 @@
 package com.wificaptive.reporting;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wificaptive.archive.repository.DailyLocationSessionStatsRepository;
 import com.wificaptive.geography.entity.AdministrativeUnit;
 import com.wificaptive.geography.repository.AdministrativeUnitRepository;
 import com.wificaptive.incidents.entity.IncidentTicket;
@@ -135,5 +136,39 @@ class GovernmentReportServiceTest {
         String csv = reportService.exportReportCsv("MONTH");
         assertTrue(csv.contains("SỞ KHOA HỌC VÀ CÔNG NGHỆ HẢI PHÒNG"));
         assertTrue(csv.contains("Quận Hồng Bàng"));
+    }
+
+    @Test
+    void testGenerateReport_MergesArchivedDailySessionStatsWithHotSessions() {
+        AdministrativeUnit unit = new AdministrativeUnit();
+        unit.setId(1L);
+        unit.setCode("HP_P_TEST");
+        unit.setName("Phường Hồng Bàng");
+        unit.setLevel(2);
+
+        WifiLocation loc = new WifiLocation();
+        loc.setId(10L);
+        loc.setAdminUnit(unit);
+        loc.setActive(true);
+
+        DailyLocationSessionStatsRepository dailyStatsMock = mock(DailyLocationSessionStatsRepository.class);
+        reportService.setDailyStatsRepository(dailyStatsMock);
+
+        when(locationRepository.findAllWithAdminUnitAndDeletedFalse()).thenReturn(List.of(loc));
+        when(sessionRepository.countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(any(), any())).thenReturn(20L);
+        when(sessionRepository.sumTotalBytesBetween(any(), any())).thenReturn(1000L);
+        when(sessionRepository.sumSessionStatsGroupByLocationBetween(any(), any()))
+                .thenReturn(List.<Object[]>of(new Object[]{10L, 20L, 1000L}));
+
+        when(dailyStatsMock.sumSessionsBetween(any(), any())).thenReturn(80L);
+        when(dailyStatsMock.sumBytesBetween(any(), any())).thenReturn(4000L);
+        when(dailyStatsMock.sumStatsByLocationBetween(any(), any()))
+                .thenReturn(List.<Object[]>of(new Object[]{10L, 80L, 4000L}));
+
+        when(adminUnitRepository.findByLevelOrderByCodeAsc(2)).thenReturn(List.of(unit));
+
+        GovernmentReportDto report = reportService.generateReport("YEAR");
+        assertEquals(100L, report.totalCitizenSessions());
+        assertEquals(100L, report.districtBreakdown().get(0).totalSessions());
     }
 }
