@@ -899,10 +899,10 @@ public class LogArchiveService {
         List<AccessLogRetentionDto> results = new ArrayList<>();
 
         for (LogArchiveBatch batch : batches) {
-            if (startDate != null && batch.getEndTime() != null && batch.getEndTime().isBefore(startDate)) {
+            if (startDate != null && batch.getWindowEnd() != null && batch.getWindowEnd().isBefore(startDate)) {
                 continue;
             }
-            if (endDate != null && batch.getStartTime() != null && batch.getStartTime().isAfter(endDate)) {
+            if (endDate != null && batch.getWindowStart() != null && batch.getWindowStart().isAfter(endDate)) {
                 continue;
             }
 
