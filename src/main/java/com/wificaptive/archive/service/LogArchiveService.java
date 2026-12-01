@@ -41,9 +41,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -58,7 +60,9 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
+import com.wificaptive.network.dto.AccessLogRetentionDto;
 
 @Service
 public class LogArchiveService {
@@ -870,5 +874,162 @@ public class LogArchiveService {
         setting.setCategory("ARCHIVE");
         setting.setUpdatedAt(Instant.now());
         settingRepository.save(setting);
+    }
+
+    /**
+     * Tra cứu bổ sung các bản ghi Nhật ký truy cập 12 tháng đã nén ZIP trên MinIO/Storage.
+     */
+    @Transactional(readOnly = true)
+    public List<AccessLogRetentionDto> searchArchivedAccessLogs(
+            String clientMac,
+            Long locationId,
+            Instant startDate,
+            Instant endDate,
+            int maxResults
+    ) {
+        List<LogArchiveBatch> batches = batchRepository
+                .searchBatches(ArchiveType.ACCESS_LOG.name(), "COMPLETED", PageRequest.of(0, 36))
+                .getContent();
+        if (batches.isEmpty()) {
+            return List.of();
+        }
+
+        String macFilter = (clientMac != null && !clientMac.isBlank()) ? clientMac.trim().toLowerCase() : null;
+        int limit = Math.max(1, maxResults);
+        List<AccessLogRetentionDto> results = new ArrayList<>();
+
+        for (LogArchiveBatch batch : batches) {
+            if (startDate != null && batch.getEndTime() != null && batch.getEndTime().isBefore(startDate)) {
+                continue;
+            }
+            if (endDate != null && batch.getStartTime() != null && batch.getStartTime().isAfter(endDate)) {
+                continue;
+            }
+
+            try (InputStream raw = storageService.openArchiveStream(batch.getStorageType(), batch.getBucketName(), batch.getObjectKey());
+                 ZipInputStream zis = new ZipInputStream(raw, StandardCharsets.UTF_8)) {
+                ZipEntry entry;
+                while ((entry = zis.getNextEntry()) != null) {
+                    if (entry.isDirectory()) continue;
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(zis, StandardCharsets.UTF_8));
+                    String line;
+                    boolean firstLine = true;
+                    while ((line = reader.readLine()) != null) {
+                        if (firstLine) {
+                            firstLine = false;
+                            if (line.startsWith("\uFEFF")) {
+                                line = line.substring(1);
+                            }
+                            if (line.startsWith("id,session_id")) {
+                                continue;
+                            }
+                        }
+                        if (line.isBlank()) continue;
+                        AccessLogRetentionDto dto = parseAccessLogCsvLine(line);
+                        if (dto == null) continue;
+                        if (macFilter != null && (dto.clientMac() == null || !dto.clientMac().toLowerCase().contains(macFilter))) {
+                            continue;
+                        }
+                        if (locationId != null && !Objects.equals(dto.locationId(), locationId)) {
+                            continue;
+                        }
+                        if (startDate != null && dto.authenticatedAt() != null && dto.authenticatedAt().isBefore(startDate)) {
+                            continue;
+                        }
+                        if (endDate != null && dto.authenticatedAt() != null && dto.authenticatedAt().isAfter(endDate)) {
+                            continue;
+                        }
+                        results.add(dto);
+                        if (results.size() >= limit) {
+                            return results;
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("[LogArchiveService] Không thể đọc gói ZIP {} từ {}: {}", batch.getObjectKey(), batch.getStorageType(), e.getMessage());
+            }
+        }
+        return results;
+    }
+
+    private AccessLogRetentionDto parseAccessLogCsvLine(String line) {
+        List<String> cols = parseCsvRow(line);
+        if (cols.size() < 16) {
+            return null;
+        }
+        try {
+            return new AccessLogRetentionDto(
+                    parseLongOrNull(cols.get(0)),
+                    parseLongOrNull(cols.get(1)),
+                    emptyToNull(cols.get(2)),
+                    cols.get(3),
+                    cols.get(4),
+                    parseLongOrNull(cols.get(5)),
+                    emptyToNull(cols.get(6)),
+                    emptyToNull(cols.get(7)),
+                    parseInstantOrNull(cols.get(8)),
+                    parseInstantOrNull(cols.get(9)),
+                    parseLongOrDefault(cols.get(10), 0L),
+                    parseLongOrDefault(cols.get(11), 0L),
+                    parseLongOrDefault(cols.get(12), 0L),
+                    emptyToNull(cols.get(13)),
+                    parseInstantOrNull(cols.get(14)),
+                    parseInstantOrNull(cols.get(15)),
+                    "MINIO"
+            );
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private List<String> parseCsvRow(String line) {
+        List<String> cols = new ArrayList<>(16);
+        StringBuilder cur = new StringBuilder();
+        boolean inQuotes = false;
+        for (int i = 0; i < line.length(); i++) {
+            char ch = line.charAt(i);
+            if (inQuotes) {
+                if (ch == '"') {
+                    if (i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                        cur.append('"');
+                        i++;
+                    } else {
+                        inQuotes = false;
+                    }
+                } else {
+                    cur.append(ch);
+                }
+            } else {
+                if (ch == '"') {
+                    inQuotes = true;
+                } else if (ch == ',') {
+                    cols.add(cur.toString());
+                    cur.setLength(0);
+                } else {
+                    cur.append(ch);
+                }
+            }
+        }
+        cols.add(cur.toString());
+        return cols;
+    }
+
+    private Long parseLongOrNull(String s) {
+        if (s == null || s.isBlank()) return null;
+        return Long.parseLong(s.trim());
+    }
+
+    private Long parseLongOrDefault(String s, long def) {
+        if (s == null || s.isBlank()) return def;
+        return Long.parseLong(s.trim());
+    }
+
+    private Instant parseInstantOrNull(String s) {
+        if (s == null || s.isBlank()) return null;
+        return Instant.parse(s.trim());
+    }
+
+    private String emptyToNull(String s) {
+        return (s == null || s.isBlank()) ? null : s;
     }
 }

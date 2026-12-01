@@ -19,8 +19,40 @@ public record AccessLogRetentionDto(
         Long bytesOut,
         String terminationReason,
         Instant retainedUntil,
-        Instant createdAt
+        Instant createdAt,
+        String dataSource
 ) {
+    public AccessLogRetentionDto(
+            Long id,
+            Long sessionId,
+            String sessionToken,
+            String clientMac,
+            String clientIp,
+            Long locationId,
+            String locationName,
+            String phoneNumber,
+            Instant authenticatedAt,
+            Instant disconnectedAt,
+            Long durationSeconds,
+            Long bytesIn,
+            Long bytesOut,
+            String terminationReason,
+            Instant retainedUntil,
+            Instant createdAt
+    ) {
+        this(id, sessionId, sessionToken, clientMac, clientIp, locationId, locationName, phoneNumber,
+                authenticatedAt, disconnectedAt, durationSeconds, bytesIn, bytesOut, terminationReason,
+                retainedUntil, createdAt, "DB");
+    }
+
+    public AccessLogRetentionDto withDataSource(String source) {
+        return new AccessLogRetentionDto(
+                id, sessionId, sessionToken, clientMac, clientIp, locationId, locationName, phoneNumber,
+                authenticatedAt, disconnectedAt, durationSeconds, bytesIn, bytesOut, terminationReason,
+                retainedUntil, createdAt, source
+        );
+    }
+
     public static AccessLogRetentionDto fromEntity(AccessLogRetention log) {
         return new AccessLogRetentionDto(
                 log.getId(),
@@ -38,7 +70,8 @@ public record AccessLogRetentionDto(
                 log.getBytesOut(),
                 log.getTerminationReason(),
                 log.getRetainedUntil(),
-                log.getCreatedAt()
+                log.getCreatedAt(),
+                "DB"
         );
     }
 }

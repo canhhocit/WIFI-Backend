@@ -9,6 +9,7 @@ import com.wificaptive.archive.service.LogArchiveService;
 import com.wificaptive.common.dto.ApiResponse;
 import com.wificaptive.common.dto.PageResponse;
 import jakarta.validation.Valid;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpHeaders;
@@ -18,7 +19,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import java.io.InputStream;
 
@@ -50,7 +50,7 @@ public class LogArchiveController {
 
     @GetMapping("/{id}/download")
     @PreAuthorize("@rbac.hasPermission('INCIDENTS', 'VIEW') or @rbac.hasPermission('SETTINGS', 'VIEW')")
-    public ResponseEntity<StreamingResponseBody> downloadArchive(
+    public ResponseEntity<InputStreamResource> downloadArchive(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails principal
     ) {
@@ -61,17 +61,13 @@ public class LogArchiveController {
         String key = batch.getObjectKey();
         String filename = key.contains("/") ? key.substring(key.lastIndexOf('/') + 1) : key;
 
-        StreamingResponseBody body = outputStream -> {
-            try (InputStream is = inputStream) {
-                is.transferTo(outputStream);
-                outputStream.flush();
-            }
-        };
-
-        return ResponseEntity.ok()
+        ResponseEntity.BodyBuilder builder = ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
-                .contentType(MediaType.parseMediaType("application/zip"))
-                .body(body);
+                .contentType(MediaType.parseMediaType("application/zip"));
+        if (batch.getZipSizeBytes() != null && batch.getZipSizeBytes() > 0) {
+            builder.contentLength(batch.getZipSizeBytes());
+        }
+        return builder.body(new InputStreamResource(inputStream));
     }
 
     @GetMapping("/config")
