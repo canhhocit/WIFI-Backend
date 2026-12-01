@@ -324,7 +324,7 @@ public class OpenSearchLogService {
             totalIndexed += bulkIndexBatch(chunk);
             if (chunk.size() < effectiveBatch) break;
         }
-        String msg = String.format("Đã đồng bộ %d/%d bản ghi nhật ký nóng lên OpenSearch (%s-*).",
+        String msg = String.format("Đã đồng bộ %d/%d bản ghi nhật ký",
                 totalIndexed, totalScanned, properties.getIndexPrefix());
         return new OpenSearchSyncResultDto(true, totalScanned, totalIndexed, msg);
     }
