@@ -2,7 +2,6 @@ package com.wificaptive.devices.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 
 public class DeviceSwapRequest {
 
@@ -11,14 +10,17 @@ public class DeviceSwapRequest {
 
     private Long oldDeviceId;
 
+    /** ID thiết bị GWN có sẵn trên hệ thống (nếu chọn từ danh sách thay vì nhập mới). */
+    private Long newDeviceId;
+
+    /** Hành động với thiết bị cũ: DECOMMISSION (mặc định - hỏng/ngừng dùng) hoặc UNASSIGN (thu hồi về kho). */
+    private String oldDeviceAction;
+
     @NotBlank(message = "Loại thiết bị không được để trống (ONT, ROUTER, ACCESS_POINT)")
     private String deviceType;
 
-    @NotBlank(message = "Số Serial thiết bị mới không được để trống")
     private String newSerialNumber;
 
-    @NotBlank(message = "Địa chỉ MAC thiết bị mới không được để trống")
-    @Pattern(regexp = "^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$", message = "Địa chỉ MAC phải đúng chuẩn (XX:XX:XX:XX:XX:XX)")
     private String newMacAddress;
 
     private String newModel;
@@ -34,6 +36,12 @@ public class DeviceSwapRequest {
 
     public Long getOldDeviceId() { return oldDeviceId; }
     public void setOldDeviceId(Long oldDeviceId) { this.oldDeviceId = oldDeviceId; }
+
+    public Long getNewDeviceId() { return newDeviceId; }
+    public void setNewDeviceId(Long newDeviceId) { this.newDeviceId = newDeviceId; }
+
+    public String getOldDeviceAction() { return oldDeviceAction; }
+    public void setOldDeviceAction(String oldDeviceAction) { this.oldDeviceAction = oldDeviceAction; }
 
     public String getDeviceType() { return deviceType; }
     public void setDeviceType(String deviceType) { this.deviceType = deviceType; }

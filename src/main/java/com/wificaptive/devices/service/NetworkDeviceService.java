@@ -408,49 +408,94 @@ public class NetworkDeviceService {
         return pm;
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public NetworkDeviceDto swapDevice(DeviceSwapRequest request, String actorUsername) {
         WifiLocation location = locationRepository.findById(request.getLocationId())
                 .orElseThrow(() -> new ResourceNotFoundException("WifiLocation", "locationId", request.getLocationId()));
 
-        String cleanNewMac = request.getNewMacAddress().trim().toUpperCase();
-        if (deviceRepository.existsByMacAddress(cleanNewMac)) {
-            throw new BadRequestException("Địa chỉ MAC mới đã tồn tại trên hệ thống: " + cleanNewMac);
-        }
-        if (deviceRepository.existsBySerialNumber(request.getNewSerialNumber().trim())) {
-            throw new BadRequestException("Số Serial mới đã tồn tại: " + request.getNewSerialNumber());
-        }
-
         NetworkDevice oldDevice = null;
         if (request.getOldDeviceId() != null) {
-            oldDevice = deviceRepository.findById(request.getOldDeviceId()).orElse(null);
+            oldDevice = deviceRepository.findById(request.getOldDeviceId())
+                    .orElseThrow(() -> new ResourceNotFoundException("NetworkDevice", "oldDeviceId", request.getOldDeviceId()));
         }
 
-        // Decommission old device
+        if (request.getNewDeviceId() != null && oldDevice != null && request.getNewDeviceId().equals(oldDevice.getId())) {
+            throw new BadRequestException("Thiết bị mới không thể trùng với thiết bị cũ đang cần thay thế");
+        }
+
+        // Xử lý thiết bị cũ: tháo khỏi điểm (để không trùng router tại điểm) và đánh dấu DECOMMISSIONED hoặc thu hồi về kho
         if (oldDevice != null) {
-            oldDevice.setStatus("DECOMMISSIONED");
+            oldDevice.setLocation(null);
+            if (!"UNASSIGN".equalsIgnoreCase(request.getOldDeviceAction())) {
+                oldDevice.setStatus("DECOMMISSIONED");
+            }
             deviceRepository.save(oldDevice);
         }
 
-        // Create new device
-        NetworkDevice newDev = new NetworkDevice();
-        newDev.setLocation(location);
-        newDev.setDeviceType(request.getDeviceType().toUpperCase());
-        newDev.setSerialNumber(request.getNewSerialNumber().trim());
-        newDev.setMacAddress(cleanNewMac);
-        newDev.setModel(request.getNewModel() != null ? request.getNewModel() : (oldDevice != null ? oldDevice.getModel() : "Default"));
-        newDev.setVendor(request.getNewVendor() != null ? request.getNewVendor() : (oldDevice != null ? oldDevice.getVendor() : "Default"));
-        // Thay mesh cùng ổ LAN: kế thừa CỔNG GWN (và IP tĩnh) của máy cũ -> giám sát on/off liền mạch,
-        // "AP cổng LANx" tự chuyển sang mesh mới mà không phải cấu hình lại.
-        if (oldDevice != null) {
-            newDev.setGwnLanPort(oldDevice.getGwnLanPort());
-            if (!org.springframework.util.StringUtils.hasText(newDev.getIpAddress())) {
+        NetworkDevice savedNewDev;
+        String previousLocationNote = "";
+
+        if (request.getNewDeviceId() != null) {
+            // Trường hợp 1: Chọn GWN có sẵn từ danh sách trực quan (chưa gán hoặc điều chuyển từ điểm khác)
+            NetworkDevice existingNewDev = deviceRepository.findById(request.getNewDeviceId())
+                    .orElseThrow(() -> new ResourceNotFoundException("NetworkDevice", "newDeviceId", request.getNewDeviceId()));
+
+            if ("DECOMMISSIONED".equalsIgnoreCase(existingNewDev.getStatus())) {
+                throw new BadRequestException("Không thể chọn thiết bị đã ngừng sử dụng (DECOMMISSIONED)");
+            }
+            if (existingNewDev.getLocation() != null && !existingNewDev.getLocation().getId().equals(location.getId())) {
+                previousLocationNote = " (điều chuyển từ " + existingNewDev.getLocation().getName() + ")";
+            }
+
+            existingNewDev.setLocation(location);
+            if (oldDevice != null) {
+                if (existingNewDev.getGwnLanPort() == null) {
+                    existingNewDev.setGwnLanPort(oldDevice.getGwnLanPort());
+                }
+                if (!org.springframework.util.StringUtils.hasText(existingNewDev.getIpAddress())) {
+                    existingNewDev.setIpAddress(oldDevice.getIpAddress());
+                }
+            }
+            if (existingNewDev.getInstalledAt() == null) {
+                existingNewDev.setInstalledAt(Instant.now());
+            }
+            savedNewDev = deviceRepository.save(existingNewDev);
+        } else {
+            // Trường hợp 2: Nhập tay GWN mới chưa có trên hệ thống
+            String rawSn = request.getNewSerialNumber() != null ? request.getNewSerialNumber().trim() : "";
+            String rawMac = request.getNewMacAddress() != null ? request.getNewMacAddress().trim().toUpperCase().replace('-', ':') : "";
+            if (rawSn.isEmpty()) {
+                throw new BadRequestException("Số Serial thiết bị mới không được để trống");
+            }
+            if (!rawMac.matches("^([0-9A-F]{2}:){5}[0-9A-F]{2}$")) {
+                throw new BadRequestException("Địa chỉ MAC phải đúng chuẩn (XX:XX:XX:XX:XX:XX)");
+            }
+            if (deviceRepository.existsByMacAddress(rawMac)) {
+                throw new BadRequestException("Địa chỉ MAC mới đã tồn tại trên hệ thống: " + rawMac);
+            }
+            if (deviceRepository.existsBySerialNumber(rawSn)) {
+                throw new BadRequestException("Số Serial mới đã tồn tại: " + rawSn);
+            }
+
+            NetworkDevice newDev = new NetworkDevice();
+            newDev.setLocation(location);
+            newDev.setDeviceType(request.getDeviceType().toUpperCase());
+            newDev.setSerialNumber(rawSn);
+            newDev.setMacAddress(rawMac);
+            newDev.setModel(org.springframework.util.StringUtils.hasText(request.getNewModel())
+                    ? request.getNewModel().trim()
+                    : (oldDevice != null ? oldDevice.getModel() : "GWN7001"));
+            newDev.setVendor(org.springframework.util.StringUtils.hasText(request.getNewVendor())
+                    ? request.getNewVendor().trim()
+                    : (oldDevice != null ? oldDevice.getVendor() : "Grandstream"));
+            if (oldDevice != null) {
+                newDev.setGwnLanPort(oldDevice.getGwnLanPort());
                 newDev.setIpAddress(oldDevice.getIpAddress());
             }
+            newDev.setStatus("OFFLINE");
+            newDev.setInstalledAt(Instant.now());
+            savedNewDev = deviceRepository.save(newDev);
         }
-        newDev.setStatus("ONLINE");
-        newDev.setInstalledAt(Instant.now());
-        newDev.setLastSeenAt(Instant.now());
-        NetworkDevice savedNewDev = deviceRepository.save(newDev);
 
         // Record swap log
         DeviceSwapLog log = new DeviceSwapLog();
@@ -463,7 +508,7 @@ public class NetworkDeviceService {
         }
         log.setNewSerialNumber(savedNewDev.getSerialNumber());
         log.setNewMacAddress(savedNewDev.getMacAddress());
-        log.setSwapReason(request.getSwapReason());
+        log.setSwapReason(request.getSwapReason().trim() + previousLocationNote);
         log.setSwappedBy(actorUsername != null ? actorUsername : "system");
         log.setSwappedAt(Instant.now());
         swapLogRepository.save(log);
@@ -475,7 +520,7 @@ public class NetworkDeviceService {
                 "DEVICE_SWAP",
                 savedNewDev.getId().toString(),
                 "Hoán đổi thiết bị " + request.getDeviceType() + " tại " + location.getName() + ": MAC cũ=" +
-                        (oldDevice != null ? oldDevice.getMacAddress() : "None") + " -> MAC mới=" + savedNewDev.getMacAddress()
+                        (oldDevice != null ? oldDevice.getMacAddress() : "None") + " -> MAC mới=" + savedNewDev.getMacAddress() + previousLocationNote
         );
 
         return NetworkDeviceDto.from(savedNewDev);
