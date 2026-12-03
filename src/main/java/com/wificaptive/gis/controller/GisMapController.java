@@ -11,6 +11,7 @@ import com.wificaptive.locations.entity.WifiLocation;
 import com.wificaptive.locations.repository.WifiLocationRepository;
 import com.wificaptive.sessions.entity.SessionStatus;
 import com.wificaptive.sessions.repository.GuestSessionRepository;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,6 +24,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/admin/gis")
+@ConditionalOnProperty(name = "app.gis.enabled", havingValue = "true", matchIfMissing = false)
 @PreAuthorize("@rbac.hasPermission('LOCATIONS', 'VIEW')")
 public class GisMapController {
 
