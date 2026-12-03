@@ -55,6 +55,48 @@ ALTER TABLE survey_branching_rules       ADD COLUMN IF NOT EXISTS id_uuid UUID;
 ALTER TABLE survey_responses             ADD COLUMN IF NOT EXISTS id_uuid UUID;
 
 -- =============================================================================
+-- STEP 1b-pre: Drop all PK constraints BEFORE bulk UPDATE to prevent any
+--              identity-sequence or HOT-update conflicts during the fill phase.
+--              PK constraints are re-added in STEP 8 after the rename is done.
+-- =============================================================================
+
+ALTER TABLE admin_users                  DROP CONSTRAINT IF EXISTS admin_users_pkey;
+ALTER TABLE wifi_locations               DROP CONSTRAINT IF EXISTS wifi_locations_pkey;
+ALTER TABLE devices                      DROP CONSTRAINT IF EXISTS devices_pkey;
+ALTER TABLE guest_sessions               DROP CONSTRAINT IF EXISTS guest_sessions_pkey;
+ALTER TABLE gateway_transactions         DROP CONSTRAINT IF EXISTS gateway_transactions_pkey;
+ALTER TABLE audit_events                 DROP CONSTRAINT IF EXISTS audit_events_pkey;
+ALTER TABLE administrative_units         DROP CONSTRAINT IF EXISTS administrative_units_pkey;
+ALTER TABLE campaigns                    DROP CONSTRAINT IF EXISTS campaigns_pkey;
+ALTER TABLE campaign_approvals           DROP CONSTRAINT IF EXISTS campaign_approvals_pkey;
+ALTER TABLE network_devices              DROP CONSTRAINT IF EXISTS network_devices_pkey;
+ALTER TABLE device_swap_logs             DROP CONSTRAINT IF EXISTS device_swap_logs_pkey;
+ALTER TABLE location_groups              DROP CONSTRAINT IF EXISTS location_groups_pkey;
+ALTER TABLE access_logs_retention        DROP CONSTRAINT IF EXISTS access_logs_retention_pkey;
+ALTER TABLE mac_blacklist                DROP CONSTRAINT IF EXISTS mac_blacklist_pkey;
+ALTER TABLE dns_domain_rules             DROP CONSTRAINT IF EXISTS dns_domain_rules_pkey;
+ALTER TABLE citizen_issue_reports        DROP CONSTRAINT IF EXISTS citizen_issue_reports_pkey;
+ALTER TABLE incident_tickets             DROP CONSTRAINT IF EXISTS incident_tickets_pkey;
+ALTER TABLE incident_updates             DROP CONSTRAINT IF EXISTS incident_updates_pkey;
+ALTER TABLE role_permissions             DROP CONSTRAINT IF EXISTS role_permissions_pkey;
+ALTER TABLE system_settings              DROP CONSTRAINT IF EXISTS system_settings_pkey;
+ALTER TABLE log_archive_batches          DROP CONSTRAINT IF EXISTS log_archive_batches_pkey;
+ALTER TABLE daily_location_session_stats DROP CONSTRAINT IF EXISTS daily_location_session_stats_pkey;
+ALTER TABLE government_report_history    DROP CONSTRAINT IF EXISTS government_report_history_pkey;
+ALTER TABLE portal_templates             DROP CONSTRAINT IF EXISTS portal_templates_pkey;
+ALTER TABLE portal_template_versions     DROP CONSTRAINT IF EXISTS portal_template_versions_pkey;
+ALTER TABLE remembered_devices           DROP CONSTRAINT IF EXISTS remembered_devices_pkey;
+ALTER TABLE surveys                      DROP CONSTRAINT IF EXISTS surveys_pkey;
+ALTER TABLE survey_questions             DROP CONSTRAINT IF EXISTS survey_questions_pkey;
+ALTER TABLE survey_branching_rules       DROP CONSTRAINT IF EXISTS survey_branching_rules_pkey;
+ALTER TABLE survey_responses             DROP CONSTRAINT IF EXISTS survey_responses_pkey;
+
+-- Also drop FK constraints that reference PKs we just dropped (Step 4 moved up)
+ALTER TABLE guest_sessions         DROP CONSTRAINT IF EXISTS guest_sessions_location_id_fkey;
+ALTER TABLE guest_sessions         DROP CONSTRAINT IF EXISTS guest_sessions_device_id_fkey;
+ALTER TABLE gateway_transactions   DROP CONSTRAINT IF EXISTS gateway_transactions_session_id_fkey;
+
+-- =============================================================================
 -- STEP 1b: Populate id_uuid + enforce NOT NULL (2-phase: add nullable, fill, then
 --          set NOT NULL — avoids full table rewrite that revalidates indexes)
 -- =============================================================================
@@ -356,50 +398,8 @@ UPDATE administrative_units child
  WHERE child.merged_to = target.id;
 
 -- =============================================================================
--- STEP 4: Drop old FK constraints before altering columns
--- =============================================================================
-
-ALTER TABLE guest_sessions         DROP CONSTRAINT IF EXISTS guest_sessions_location_id_fkey;
-ALTER TABLE guest_sessions         DROP CONSTRAINT IF EXISTS guest_sessions_device_id_fkey;
-ALTER TABLE gateway_transactions   DROP CONSTRAINT IF EXISTS gateway_transactions_session_id_fkey;
-
--- =============================================================================
--- STEP 5: Drop old PK constraints
--- =============================================================================
-
-ALTER TABLE admin_users                  DROP CONSTRAINT IF EXISTS admin_users_pkey;
-ALTER TABLE wifi_locations               DROP CONSTRAINT IF EXISTS wifi_locations_pkey;
-ALTER TABLE devices                      DROP CONSTRAINT IF EXISTS devices_pkey;
-ALTER TABLE guest_sessions               DROP CONSTRAINT IF EXISTS guest_sessions_pkey;
-ALTER TABLE gateway_transactions         DROP CONSTRAINT IF EXISTS gateway_transactions_pkey;
-ALTER TABLE audit_events                 DROP CONSTRAINT IF EXISTS audit_events_pkey;
-ALTER TABLE administrative_units         DROP CONSTRAINT IF EXISTS administrative_units_pkey;
-ALTER TABLE campaigns                    DROP CONSTRAINT IF EXISTS campaigns_pkey;
-ALTER TABLE campaign_approvals           DROP CONSTRAINT IF EXISTS campaign_approvals_pkey;
-ALTER TABLE network_devices              DROP CONSTRAINT IF EXISTS network_devices_pkey;
-ALTER TABLE device_swap_logs             DROP CONSTRAINT IF EXISTS device_swap_logs_pkey;
-ALTER TABLE location_groups              DROP CONSTRAINT IF EXISTS location_groups_pkey;
-ALTER TABLE access_logs_retention        DROP CONSTRAINT IF EXISTS access_logs_retention_pkey;
-ALTER TABLE mac_blacklist                DROP CONSTRAINT IF EXISTS mac_blacklist_pkey;
-ALTER TABLE dns_domain_rules             DROP CONSTRAINT IF EXISTS dns_domain_rules_pkey;
-ALTER TABLE citizen_issue_reports        DROP CONSTRAINT IF EXISTS citizen_issue_reports_pkey;
-ALTER TABLE incident_tickets             DROP CONSTRAINT IF EXISTS incident_tickets_pkey;
-ALTER TABLE incident_updates             DROP CONSTRAINT IF EXISTS incident_updates_pkey;
-ALTER TABLE role_permissions             DROP CONSTRAINT IF EXISTS role_permissions_pkey;
-ALTER TABLE system_settings              DROP CONSTRAINT IF EXISTS system_settings_pkey;
-ALTER TABLE log_archive_batches          DROP CONSTRAINT IF EXISTS log_archive_batches_pkey;
-ALTER TABLE daily_location_session_stats DROP CONSTRAINT IF EXISTS daily_location_session_stats_pkey;
-ALTER TABLE government_report_history    DROP CONSTRAINT IF EXISTS government_report_history_pkey;
-ALTER TABLE portal_templates             DROP CONSTRAINT IF EXISTS portal_templates_pkey;
-ALTER TABLE portal_template_versions     DROP CONSTRAINT IF EXISTS portal_template_versions_pkey;
-ALTER TABLE remembered_devices           DROP CONSTRAINT IF EXISTS remembered_devices_pkey;
-ALTER TABLE surveys                      DROP CONSTRAINT IF EXISTS surveys_pkey;
-ALTER TABLE survey_questions             DROP CONSTRAINT IF EXISTS survey_questions_pkey;
-ALTER TABLE survey_branching_rules       DROP CONSTRAINT IF EXISTS survey_branching_rules_pkey;
-ALTER TABLE survey_responses             DROP CONSTRAINT IF EXISTS survey_responses_pkey;
-
--- =============================================================================
 -- STEP 6: Drop old BIGINT id columns, rename UUID columns to id
+-- (PK and FK constraints already dropped in STEP 1b-pre above)
 -- =============================================================================
 
 ALTER TABLE admin_users                  DROP COLUMN id; ALTER TABLE admin_users                  RENAME COLUMN id_uuid TO id;
