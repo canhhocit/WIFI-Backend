@@ -23,36 +23,103 @@
 -- STEP 1: Add UUID columns to every table
 -- =============================================================================
 
-ALTER TABLE admin_users           ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE wifi_locations         ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE devices                ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE guest_sessions         ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE gateway_transactions   ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE audit_events           ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE administrative_units   ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE campaigns              ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE campaign_approvals     ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE network_devices        ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE device_swap_logs       ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE location_groups        ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE access_logs_retention  ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE mac_blacklist          ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE dns_domain_rules       ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE citizen_issue_reports  ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE incident_tickets       ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE incident_updates       ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE role_permissions       ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE system_settings        ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE log_archive_batches    ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE daily_location_session_stats ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE government_report_history    ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE portal_templates             ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE portal_template_versions     ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE remembered_devices           ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE surveys                      ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE survey_questions             ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE survey_branching_rules       ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
-ALTER TABLE survey_responses             ADD COLUMN IF NOT EXISTS id_uuid UUID DEFAULT gen_random_uuid() NOT NULL;
+ALTER TABLE admin_users           ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE wifi_locations         ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE devices                ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE guest_sessions         ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE gateway_transactions   ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE audit_events           ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE administrative_units   ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE campaigns              ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE campaign_approvals     ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE network_devices        ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE device_swap_logs       ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE location_groups        ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE access_logs_retention  ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE mac_blacklist          ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE dns_domain_rules       ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE citizen_issue_reports  ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE incident_tickets       ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE incident_updates       ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE role_permissions       ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE system_settings        ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE log_archive_batches    ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE daily_location_session_stats ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE government_report_history    ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE portal_templates             ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE portal_template_versions     ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE remembered_devices           ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE surveys                      ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE survey_questions             ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE survey_branching_rules       ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE survey_responses             ADD COLUMN IF NOT EXISTS id_uuid UUID;
+
+-- =============================================================================
+-- STEP 1b: Populate id_uuid + enforce NOT NULL (2-phase: add nullable, fill, then
+--          set NOT NULL — avoids full table rewrite that revalidates indexes)
+-- =============================================================================
+
+UPDATE admin_users                  SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE wifi_locations               SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE devices                      SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE guest_sessions               SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE gateway_transactions         SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE audit_events                 SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE administrative_units         SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE campaigns                    SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE campaign_approvals           SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE network_devices             SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE device_swap_logs             SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE location_groups              SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE access_logs_retention        SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE mac_blacklist                SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE dns_domain_rules             SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE citizen_issue_reports        SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE incident_tickets             SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE incident_updates            SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE role_permissions             SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE system_settings              SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE log_archive_batches          SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE daily_location_session_stats SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE government_report_history    SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE portal_templates             SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE portal_template_versions     SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE remembered_devices           SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE surveys                      SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE survey_questions             SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE survey_branching_rules       SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE survey_responses             SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+
+ALTER TABLE admin_users                  ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE wifi_locations               ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE devices                      ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE guest_sessions               ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE gateway_transactions         ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE audit_events                 ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE administrative_units         ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE campaigns                    ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE campaign_approvals           ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE network_devices              ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE device_swap_logs             ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE location_groups              ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE access_logs_retention        ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE mac_blacklist                ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE dns_domain_rules             ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE citizen_issue_reports        ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE incident_tickets             ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE incident_updates             ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE role_permissions             ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE system_settings              ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE log_archive_batches          ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE daily_location_session_stats ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE government_report_history    ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE portal_templates             ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE portal_template_versions     ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE remembered_devices           ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE surveys                      ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE survey_questions             ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE survey_branching_rules       ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE survey_responses             ALTER COLUMN id_uuid SET NOT NULL;
 
 -- =============================================================================
 -- STEP 2: Add UUID FK columns for all bare FK Long columns
@@ -300,36 +367,36 @@ ALTER TABLE gateway_transactions   DROP CONSTRAINT IF EXISTS gateway_transaction
 -- STEP 5: Drop old PK constraints
 -- =============================================================================
 
-ALTER TABLE admin_users                  DROP CONSTRAINT admin_users_pkey;
-ALTER TABLE wifi_locations               DROP CONSTRAINT wifi_locations_pkey;
-ALTER TABLE devices                      DROP CONSTRAINT devices_pkey;
-ALTER TABLE guest_sessions               DROP CONSTRAINT guest_sessions_pkey;
-ALTER TABLE gateway_transactions         DROP CONSTRAINT gateway_transactions_pkey;
-ALTER TABLE audit_events                 DROP CONSTRAINT audit_events_pkey;
-ALTER TABLE administrative_units         DROP CONSTRAINT administrative_units_pkey;
-ALTER TABLE campaigns                    DROP CONSTRAINT campaigns_pkey;
-ALTER TABLE campaign_approvals           DROP CONSTRAINT campaign_approvals_pkey;
-ALTER TABLE network_devices              DROP CONSTRAINT network_devices_pkey;
-ALTER TABLE device_swap_logs             DROP CONSTRAINT device_swap_logs_pkey;
-ALTER TABLE location_groups              DROP CONSTRAINT location_groups_pkey;
-ALTER TABLE access_logs_retention        DROP CONSTRAINT access_logs_retention_pkey;
-ALTER TABLE mac_blacklist                DROP CONSTRAINT mac_blacklist_pkey;
-ALTER TABLE dns_domain_rules             DROP CONSTRAINT dns_domain_rules_pkey;
-ALTER TABLE citizen_issue_reports        DROP CONSTRAINT citizen_issue_reports_pkey;
-ALTER TABLE incident_tickets             DROP CONSTRAINT incident_tickets_pkey;
-ALTER TABLE incident_updates             DROP CONSTRAINT incident_updates_pkey;
-ALTER TABLE role_permissions             DROP CONSTRAINT role_permissions_pkey;
-ALTER TABLE system_settings              DROP CONSTRAINT system_settings_pkey;
-ALTER TABLE log_archive_batches          DROP CONSTRAINT log_archive_batches_pkey;
-ALTER TABLE daily_location_session_stats DROP CONSTRAINT daily_location_session_stats_pkey;
-ALTER TABLE government_report_history    DROP CONSTRAINT government_report_history_pkey;
-ALTER TABLE portal_templates             DROP CONSTRAINT portal_templates_pkey;
-ALTER TABLE portal_template_versions     DROP CONSTRAINT portal_template_versions_pkey;
-ALTER TABLE remembered_devices           DROP CONSTRAINT remembered_devices_pkey;
-ALTER TABLE surveys                      DROP CONSTRAINT surveys_pkey;
-ALTER TABLE survey_questions             DROP CONSTRAINT survey_questions_pkey;
-ALTER TABLE survey_branching_rules       DROP CONSTRAINT survey_branching_rules_pkey;
-ALTER TABLE survey_responses             DROP CONSTRAINT survey_responses_pkey;
+ALTER TABLE admin_users                  DROP CONSTRAINT IF EXISTS admin_users_pkey;
+ALTER TABLE wifi_locations               DROP CONSTRAINT IF EXISTS wifi_locations_pkey;
+ALTER TABLE devices                      DROP CONSTRAINT IF EXISTS devices_pkey;
+ALTER TABLE guest_sessions               DROP CONSTRAINT IF EXISTS guest_sessions_pkey;
+ALTER TABLE gateway_transactions         DROP CONSTRAINT IF EXISTS gateway_transactions_pkey;
+ALTER TABLE audit_events                 DROP CONSTRAINT IF EXISTS audit_events_pkey;
+ALTER TABLE administrative_units         DROP CONSTRAINT IF EXISTS administrative_units_pkey;
+ALTER TABLE campaigns                    DROP CONSTRAINT IF EXISTS campaigns_pkey;
+ALTER TABLE campaign_approvals           DROP CONSTRAINT IF EXISTS campaign_approvals_pkey;
+ALTER TABLE network_devices              DROP CONSTRAINT IF EXISTS network_devices_pkey;
+ALTER TABLE device_swap_logs             DROP CONSTRAINT IF EXISTS device_swap_logs_pkey;
+ALTER TABLE location_groups              DROP CONSTRAINT IF EXISTS location_groups_pkey;
+ALTER TABLE access_logs_retention        DROP CONSTRAINT IF EXISTS access_logs_retention_pkey;
+ALTER TABLE mac_blacklist                DROP CONSTRAINT IF EXISTS mac_blacklist_pkey;
+ALTER TABLE dns_domain_rules             DROP CONSTRAINT IF EXISTS dns_domain_rules_pkey;
+ALTER TABLE citizen_issue_reports        DROP CONSTRAINT IF EXISTS citizen_issue_reports_pkey;
+ALTER TABLE incident_tickets             DROP CONSTRAINT IF EXISTS incident_tickets_pkey;
+ALTER TABLE incident_updates             DROP CONSTRAINT IF EXISTS incident_updates_pkey;
+ALTER TABLE role_permissions             DROP CONSTRAINT IF EXISTS role_permissions_pkey;
+ALTER TABLE system_settings              DROP CONSTRAINT IF EXISTS system_settings_pkey;
+ALTER TABLE log_archive_batches          DROP CONSTRAINT IF EXISTS log_archive_batches_pkey;
+ALTER TABLE daily_location_session_stats DROP CONSTRAINT IF EXISTS daily_location_session_stats_pkey;
+ALTER TABLE government_report_history    DROP CONSTRAINT IF EXISTS government_report_history_pkey;
+ALTER TABLE portal_templates             DROP CONSTRAINT IF EXISTS portal_templates_pkey;
+ALTER TABLE portal_template_versions     DROP CONSTRAINT IF EXISTS portal_template_versions_pkey;
+ALTER TABLE remembered_devices           DROP CONSTRAINT IF EXISTS remembered_devices_pkey;
+ALTER TABLE surveys                      DROP CONSTRAINT IF EXISTS surveys_pkey;
+ALTER TABLE survey_questions             DROP CONSTRAINT IF EXISTS survey_questions_pkey;
+ALTER TABLE survey_branching_rules       DROP CONSTRAINT IF EXISTS survey_branching_rules_pkey;
+ALTER TABLE survey_responses             DROP CONSTRAINT IF EXISTS survey_responses_pkey;
 
 -- =============================================================================
 -- STEP 6: Drop old BIGINT id columns, rename UUID columns to id
