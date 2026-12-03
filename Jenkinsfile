@@ -1,6 +1,7 @@
-// TẠM THỜI CHUYỂN LUỒNG DEPLOY SANG SERVER DC (.246) — ĐÃ COMMENT LUỒNG PUSH SERVER DEV (Docker Hub + GitOps/ArgoCD).
+// Build one artifact, deploy to DC, then sync it to the inactive DR standby.
 // Repo: https://git.dnt.group/dev/manage-wifi/source-code/backend.git
-// Yêu cầu Jenkins Credential: 'dc-vm-ssh-wifi' (Username with password cho user 'amz' trên các VM DC)
+// Jenkins Credentials: 'dc-vm-ssh-wifi' and 'dr-vm-ssh-wifi'.
+// Preload the DR jump-host key on Jenkins and dr-app-01's key for the wifidr account.
 pipeline {
     agent any
 
@@ -19,6 +20,11 @@ pipeline {
         DC_DB_HOST      = '192.168.132.20'
         DC_DB_NAME      = 'wifi_haiphong_prod'
         DC_PUBLIC_URL   = 'https://wifi-haiphong-uat.duckdns.org'
+
+        // DR KVM host and standby application VM
+        DR_JUMP_HOST    = '118.70.117.152'
+        DR_JUMP_PORT    = '5502'
+        DR_APP_HOST     = '192.168.231.20'
 
         /* --- Tạm comment cấu hình GitOps server Dev ---
         GITOPS_CRED_ID  = 'gitlab-token'
@@ -163,6 +169,197 @@ PYEOF
             }
         }
 
+        stage('Sync artifact to DR standby') {
+            steps {
+                catchError(
+                    buildResult: 'SUCCESS',
+                    stageResult: 'UNSTABLE',
+                    message: 'DR standby sync failed; DC deployment remains successful'
+                ) {
+                    withCredentials([usernamePassword(
+                        credentialsId: 'dr-vm-ssh-wifi',
+                        usernameVariable: 'DR_USER',
+                        passwordVariable: 'DR_PASS'
+                    )]) {
+                        sh '''
+                            set -eu
+                            export DR_B64_PW
+                            DR_B64_PW=$(printf '%s' "$DR_PASS" | base64 | tr -d '\\n')
+
+                            cat <<'PYEOF' | awk '{
+                                gsub(/__DR_B64_PW__/, ENVIRON["DR_B64_PW"]);
+                                gsub(/__DRUSER__/, ENVIRON["DR_USER"]);
+                                gsub(/__DRHOST__/, ENVIRON["DR_JUMP_HOST"]);
+                                gsub(/__DRPORT__/, ENVIRON["DR_JUMP_PORT"]);
+                                gsub(/__DRAPP__/, ENVIRON["DR_APP_HOST"]);
+                                gsub(/__BUILD__/, ENVIRON["BUILD_NUMBER"]);
+                                print
+                            }' | python3 -
+import base64, hashlib, os, subprocess, sys, tempfile
+
+password = base64.b64decode("__DR_B64_PW__").decode("utf-8")
+dr_user = "__DRUSER__"
+dr_host = "__DRHOST__"
+dr_port = "__DRPORT__"
+dr_app = "__DRAPP__"
+build_num = "__BUILD__"
+host_jar = f"/tmp/dr_be_{build_num}.jar"
+app_jar = f"/tmp/wifi-backend-jenkins-{build_num}.jar"
+
+fd, askpass = tempfile.mkstemp(prefix="dr_askpass_")
+os.write(fd, b'#!/bin/sh\\nprintf "%s\\n" "$DR_ASKPASS_PW"\\n')
+os.close(fd)
+os.chmod(askpass, 0o700)
+env = os.environ.copy()
+env.update({
+    "DR_ASKPASS_PW": password,
+    "SSH_ASKPASS": askpass,
+    "SSH_ASKPASS_REQUIRE": "force",
+    "DISPLAY": "none",
+})
+
+def run(command, *, input_data=None, check=True):
+    result = subprocess.run(
+        command, input=input_data, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, env=env, timeout=300
+    )
+    sys.stdout.buffer.write(result.stdout)
+    if check and result.returncode:
+        raise SystemExit(result.returncode)
+    return result
+
+def ssh_options():
+    return [
+        "-o", "StrictHostKeyChecking=no",
+        "-o", "ConnectTimeout=10",
+        "-o", "PreferredAuthentications=password,keyboard-interactive",
+        "-o", "PubkeyAuthentication=no",
+    ]
+
+try:
+    source_hash = hashlib.sha256()
+    with open("dc-out/app.jar", "rb") as artifact:
+        for chunk in iter(lambda: artifact.read(1024 * 1024), b""):
+            source_hash.update(chunk)
+    expected_hash = source_hash.hexdigest()
+    target = f"{dr_user}@{dr_host}"
+    options = ssh_options()
+
+    run([
+        "scp", "-P", dr_port, *options,
+        "dc-out/app.jar", f"{target}:{host_jar}"
+    ])
+
+    remote_program = r"""import os, re, subprocess, sys
+
+password = os.environ["DR_SUDO_PW"]
+app_host = "__DRAPP__"
+host_jar = "__HOSTJAR__"
+app_jar = "__APPJAR__"
+build_num = "__BUILD__"
+expected_hash = "__EXPECTED_HASH__"
+marker = "/opt/wifi-dr-kvm/.dr_active"
+
+def run(command, *, input_data=None, check=True):
+    result = subprocess.run(
+        command, input=input_data, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, timeout=240
+    )
+    sys.stdout.buffer.write(result.stdout)
+    if check and result.returncode:
+        raise SystemExit(result.returncode)
+    return result
+
+if os.path.exists(marker):
+    raise SystemExit("DR is marked active; refusing standby artifact update")
+
+ssh = [
+    "ssh", "-T", "-o", "BatchMode=yes",
+    "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=10",
+    f"amz@{app_host}"
+]
+probe = run(ssh + [
+    "if systemctl is-active --quiet wifi-backend.service; then "
+    "echo 'DR backend is active; refusing artifact update'; exit 20; fi; "
+    "sha256sum /opt/wifi-portal/wifi-captive-backend-1.0.0-SNAPSHOT.jar"
+], check=False)
+if probe.returncode:
+    raise SystemExit(probe.returncode)
+
+current_hash = next(
+    (token for token in probe.stdout.decode("utf-8", errors="replace").split()
+     if re.fullmatch(r"[0-9a-f]{64}", token)),
+    None
+)
+if current_hash == expected_hash:
+    print("DR_STANDBY_ARTIFACT_ALREADY_MATCHES sha256=" + expected_hash)
+    raise SystemExit(0)
+
+copy = run([
+    "scp", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no",
+    "-o", "ConnectTimeout=10", host_jar, f"amz@{app_host}:{app_jar}"
+], check=False)
+if copy.returncode:
+    raise SystemExit(copy.returncode)
+
+guest_script = "\\n".join([
+    "set -eu",
+    f"jar={app_jar}",
+    "dest=/opt/wifi-portal/wifi-captive-backend-1.0.0-SNAPSHOT.jar",
+    f'backup="${{dest}}.bak-jenkins-{build_num}"',
+    "if systemctl is-active --quiet wifi-backend.service; then",
+    '  echo "DR backend became active; refusing artifact replacement"',
+    "  exit 20",
+    "fi",
+    'test -f "$jar"',
+    'if [ ! -e "$backup" ]; then cp -a "$dest" "$backup"; fi',
+    'install -o www-data -g www-data -m 0644 "$jar" "${dest}.new-' + build_num + '"',
+    'mv -f "${dest}.new-' + build_num + '" "$dest"',
+    'actual=$(sha256sum "$dest" | awk \\'{print $1}\\')',
+    f'test "$actual" = "{expected_hash}"',
+    "if systemctl is-active --quiet wifi-backend.service; then",
+    '  echo "DR backend became active during artifact sync"',
+    "  exit 21",
+    "fi",
+    'rm -f "$jar"',
+    'echo "DR_STANDBY_ARTIFACT_SYNCED sha256=$actual"',
+    "",
+])
+
+run(
+    ssh + ["sudo -S -p '' bash -s"],
+    input_data=(password + "\\n" + guest_script).encode("utf-8")
+)
+
+if os.path.exists(marker):
+    raise SystemExit("DR failover began during artifact sync; inspect before failover")
+"""
+    remote_program = remote_program.replace("__DRAPP__", dr_app)
+    remote_program = remote_program.replace("__HOSTJAR__", host_jar)
+    remote_program = remote_program.replace("__APPJAR__", app_jar)
+    remote_program = remote_program.replace("__BUILD__", build_num)
+    remote_program = remote_program.replace("__EXPECTED_HASH__", expected_hash)
+
+    remote_command = "IFS= read -r DR_SUDO_PW; export DR_SUDO_PW; exec python3 -"
+    try:
+        run(
+            ["ssh", "-T", "-p", dr_port, *options, target, remote_command],
+            input_data=(password + "\\n" + remote_program).encode("utf-8")
+        )
+    finally:
+        run(
+            ["ssh", "-T", "-p", dr_port, *options, target, "rm -f -- " + host_jar],
+            check=False
+        )
+finally:
+    os.remove(askpass)
+PYEOF
+                        '''
+                    }
+                }
+            }
+        }
+
         /* --- TẠM THỜI COMMENT LUỒNG ĐẨY LÊN SERVER DEV (Docker Hub + GitOps/ArgoCD) ---
         stage('Build Docker Image') {
             steps {
@@ -227,7 +424,7 @@ PYEOF
 
     post {
         success {
-            echo "✅ Build & deploy DC (.246) thành công: build #${BUILD_NUMBER}"
+            echo "✅ DC deploy completed; DR standby sync stage finished: build #${BUILD_NUMBER}"
         }
         failure {
             echo "❌ Build/deploy DC thất bại! Xem log ở trên."
