@@ -112,9 +112,26 @@ public class AnalyticsService {
         long todaySessions = sessionRepository.countSessionsSince(startOfToday);
         long totalLocations = locationRepository.countByDeletedFalse();
         Set<Long> onlineRouterLocationIds = networkDeviceRepository.findOnlineRouterLocationIds();
-        long activeLocations = locationRepository.findByActiveTrueAndDeletedFalse().stream()
-                .filter(loc -> onlineRouterLocationIds.contains(loc.getId()))
-                .count();
+        Set<Long> routerLocationIds = networkDeviceRepository.findRouterLocationIds();
+        List<com.wificaptive.locations.entity.WifiLocation> activeLocationsList =
+                locationRepository.findByActiveTrueAndDeletedFalse();
+
+        long activeLocations = 0;
+        long unassignedLocations = 0;
+        long degradedLocations = 0;
+        for (com.wificaptive.locations.entity.WifiLocation loc : activeLocationsList) {
+            if ("INACTIVE".equalsIgnoreCase(loc.getStatus())) {
+                continue;
+            }
+            if ("MAINTENANCE".equalsIgnoreCase(loc.getStatus())) {
+                degradedLocations++;
+            } else if (onlineRouterLocationIds.contains(loc.getId())) {
+                activeLocations++;
+            } else if (!routerLocationIds.contains(loc.getId())) {
+                unassignedLocations++;
+            }
+        }
+        long offlineLocations = Math.max(0, totalLocations - activeLocations - unassignedLocations - degradedLocations);
         long totalDevices = deviceRepository.count();
 
         // Status breakdown (gộp dữ liệu nóng guest_sessions + dữ liệu đã nén daily_location_session_stats)
@@ -163,6 +180,9 @@ public class AnalyticsService {
         dto.setActiveSessions(activeSessions);
         dto.setTotalLocations(totalLocations);
         dto.setActiveLocations(activeLocations);
+        dto.setUnassignedLocations(unassignedLocations);
+        dto.setOfflineLocations(offlineLocations);
+        dto.setDegradedLocations(degradedLocations);
         dto.setTodaySessions(todaySessions);
         dto.setTotalDevices(totalDevices);
         dto.setGatewayStatus(gatewayAdapter.getStatus());
@@ -182,10 +202,9 @@ public class AnalyticsService {
         // AP Online = tổng cổng LAN ON (active_ap_count); Offline = kỳ vọng - online. Nhất quán với panel theo cổng.
         // Không phụ thuộc AP có đăng ký trong DB hay không (zero-touch).
         final int targetApPerSite = 4;
-        java.util.Set<Long> routerLocationIds = networkDeviceRepository.findRouterLocationIds();
         java.util.Map<Long, Integer> apOnByLoc = new java.util.HashMap<>();
         java.util.Map<Long, Integer> apTotalByLoc = new java.util.HashMap<>();
-        for (com.wificaptive.locations.entity.WifiLocation loc : locationRepository.findByActiveTrueAndDeletedFalse()) {
+        for (com.wificaptive.locations.entity.WifiLocation loc : activeLocationsList) {
             if (loc.getActiveApCount() != null) apOnByLoc.put(loc.getId(), loc.getActiveApCount());
             if (loc.getApTotalCount() != null) apTotalByLoc.put(loc.getId(), loc.getApTotalCount());
         }

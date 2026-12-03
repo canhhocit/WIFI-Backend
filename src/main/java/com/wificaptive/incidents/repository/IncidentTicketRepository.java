@@ -37,6 +37,9 @@ public interface IncidentTicketRepository extends JpaRepository<IncidentTicket, 
     @org.springframework.data.jpa.repository.Query("SELECT t.locationId, COUNT(t) FROM IncidentTicket t WHERE t.locationId IS NOT NULL GROUP BY t.locationId")
     List<Object[]> countIncidentsGroupByLocation();
 
+    @org.springframework.data.jpa.repository.Query("SELECT t.locationId, COUNT(t) FROM IncidentTicket t WHERE t.locationId IS NOT NULL AND UPPER(t.status) IN :statuses GROUP BY t.locationId")
+    List<Object[]> countIncidentsGroupByLocationAndStatusIn(@org.springframework.data.repository.query.Param("statuses") Collection<String> statuses);
+
     List<IncidentTicket> findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(Instant start, Instant end);
 }
 

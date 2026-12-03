@@ -9,6 +9,9 @@ public class DashboardOverviewDto {
     private long activeSessions;
     private long totalLocations;
     private long activeLocations;
+    private long unassignedLocations;
+    private long offlineLocations;
+    private long degradedLocations;
     private long todaySessions;
     private long totalDevices;
     private GatewayStatusDto gatewayStatus;
@@ -49,6 +52,30 @@ public class DashboardOverviewDto {
 
     public void setActiveLocations(long activeLocations) {
         this.activeLocations = activeLocations;
+    }
+
+    public long getUnassignedLocations() {
+        return unassignedLocations;
+    }
+
+    public void setUnassignedLocations(long unassignedLocations) {
+        this.unassignedLocations = unassignedLocations;
+    }
+
+    public long getOfflineLocations() {
+        return offlineLocations;
+    }
+
+    public void setOfflineLocations(long offlineLocations) {
+        this.offlineLocations = offlineLocations;
+    }
+
+    public long getDegradedLocations() {
+        return degradedLocations;
+    }
+
+    public void setDegradedLocations(long degradedLocations) {
+        this.degradedLocations = degradedLocations;
     }
 
     public long getTodaySessions() {

@@ -84,5 +84,10 @@ public interface NetworkDeviceRepository extends JpaRepository<NetworkDevice, Lo
 
     @Query("SELECT CASE WHEN COUNT(d) > 0 THEN true ELSE false END FROM NetworkDevice d WHERE LOWER(REPLACE(REPLACE(d.macAddress, ':', ''), '-', '')) = :cleanMac AND UPPER(d.deviceType) IN :types")
     boolean existsByCleanMacAndDeviceTypeIn(@Param("cleanMac") String cleanMac, @Param("types") List<String> types);
+
+    @Query("SELECT d.location.id, UPPER(COALESCE(d.deviceType, '')), UPPER(COALESCE(d.status, '')), COUNT(d) " +
+           "FROM NetworkDevice d WHERE d.location.id IS NOT NULL " +
+           "GROUP BY d.location.id, UPPER(COALESCE(d.deviceType, '')), UPPER(COALESCE(d.status, ''))")
+    List<Object[]> summarizeDevicesByLocation();
 }
 

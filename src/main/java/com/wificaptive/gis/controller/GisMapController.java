@@ -3,11 +3,9 @@ package com.wificaptive.gis.controller;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.wificaptive.common.dto.ApiResponse;
-import com.wificaptive.devices.entity.NetworkDevice;
 import com.wificaptive.devices.repository.NetworkDeviceRepository;
 import com.wificaptive.geography.entity.AdministrativeUnit;
 import com.wificaptive.gis.dto.GisLocationPinDto;
-import com.wificaptive.incidents.entity.IncidentTicket;
 import com.wificaptive.incidents.repository.IncidentTicketRepository;
 import com.wificaptive.locations.entity.WifiLocation;
 import com.wificaptive.locations.repository.WifiLocationRepository;
@@ -19,7 +17,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/admin/gis")
@@ -61,6 +61,50 @@ public class GisMapController {
                     .toList();
         }
 
+        // Pre-aggregate devices, active sessions, and open incidents in 3 bulk GROUP BY queries (eliminates N+1)
+        Map<Long, int[]> deviceStatsByLoc = new HashMap<>(); // [total, online, hasRouter(0/1), routerOnline(0/1)]
+        try {
+            for (Object[] row : deviceRepository.summarizeDevicesByLocation()) {
+                Long locId = ((Number) row[0]).longValue();
+                String devType = row[1] != null ? row[1].toString() : "";
+                String devStatus = row[2] != null ? row[2].toString() : "";
+                int count = ((Number) row[3]).intValue();
+                int[] st = deviceStatsByLoc.computeIfAbsent(locId, k -> new int[4]);
+                st[0] += count;
+                boolean isOnline = "ONLINE".equals(devStatus) || "ACTIVE".equals(devStatus);
+                if (isOnline) {
+                    st[1] += count;
+                }
+                if ("ROUTER".equals(devType) && count > 0) {
+                    st[2] = 1;
+                    if (isOnline) {
+                        st[3] = 1;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        Map<Long, Integer> activeSessionsByLoc = new HashMap<>();
+        try {
+            for (Object[] row : sessionRepository.countSessionsGroupByLocationAndStatus(SessionStatus.AUTHORIZED)) {
+                if (row[0] != null && row[1] != null) {
+                    activeSessionsByLoc.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue());
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        Map<Long, Integer> openIncidentsByLoc = new HashMap<>();
+        try {
+            for (Object[] row : incidentRepository.countIncidentsGroupByLocationAndStatusIn(List.of("OPEN", "IN_PROGRESS"))) {
+                if (row[0] != null && row[1] != null) {
+                    openIncidentsByLoc.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue());
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
         List<GisLocationPinDto> result = new ArrayList<>();
 
         for (WifiLocation loc : locations) {
@@ -94,29 +138,11 @@ public class GisMapController {
             dto.setCircuitCode(loc.getCircuitCode());
             dto.setActive(loc.isActive());
 
-            // Network devices count & GWN Router check
-            boolean hasGwnRouter = false;
-            boolean gwnRouterOnline = false;
-            try {
-                List<NetworkDevice> devices = deviceRepository.findByLocationId(loc.getId());
-                dto.setTotalDevices(devices.size());
-                int onlineDevs = 0;
-                for (NetworkDevice d : devices) {
-                    if ("ONLINE".equalsIgnoreCase(d.getStatus()) || "ACTIVE".equalsIgnoreCase(d.getStatus())) {
-                        onlineDevs++;
-                    }
-                    if ("ROUTER".equalsIgnoreCase(d.getDeviceType())) {
-                        hasGwnRouter = true;
-                        if ("ONLINE".equalsIgnoreCase(d.getStatus()) || "ACTIVE".equalsIgnoreCase(d.getStatus())) {
-                            gwnRouterOnline = true;
-                        }
-                    }
-                }
-                dto.setOnlineDevices(onlineDevs);
-            } catch (Exception ignored) {
-                dto.setTotalDevices(0);
-                dto.setOnlineDevices(0);
-            }
+            int[] devStats = deviceStatsByLoc.get(loc.getId());
+            dto.setTotalDevices(devStats != null ? devStats[0] : 0);
+            dto.setOnlineDevices(devStats != null ? devStats[1] : 0);
+            boolean hasGwnRouter = devStats != null && devStats[2] == 1;
+            boolean gwnRouterOnline = devStats != null && devStats[3] == 1;
             dto.setHasGwnRouter(hasGwnRouter);
 
             // Map status accurately: chỉ ONLINE khi điểm đang bật VÀ có Router GWN đang ONLINE gắn vào
@@ -130,23 +156,8 @@ public class GisMapController {
             }
             dto.setStatus(status);
 
-            // Active sessions
-            long activeSessions = sessionRepository.countByLocationIdAndStatus(loc.getId(), SessionStatus.AUTHORIZED);
-            dto.setActiveSessionsCount((int) activeSessions);
-
-            // Incidents count
-            try {
-                List<IncidentTicket> incidents = incidentRepository.findByLocationId(loc.getId());
-                int openIncidents = 0;
-                for (IncidentTicket inc : incidents) {
-                    if ("OPEN".equalsIgnoreCase(inc.getStatus()) || "IN_PROGRESS".equalsIgnoreCase(inc.getStatus())) {
-                        openIncidents++;
-                    }
-                }
-                dto.setOpenIncidentsCount(openIncidents);
-            } catch (Exception ignored) {
-                dto.setOpenIncidentsCount(0);
-            }
+            dto.setActiveSessionsCount(activeSessionsByLoc.getOrDefault(loc.getId(), 0));
+            dto.setOpenIncidentsCount(openIncidentsByLoc.getOrDefault(loc.getId(), 0));
 
             result.add(dto);
         }
