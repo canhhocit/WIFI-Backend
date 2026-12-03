@@ -217,14 +217,14 @@ def run(cmd, *, input_data=None, check=True):
         raise SystemExit(r.returncode)
     return r
 
-# Tính SHA-256 của JAR vừa copy tới jump host
+# Compute SHA-256 of JAR on jump host
 source_hash = hashlib.sha256()
 with open(host_jar, "rb") as f:
     for chunk in iter(lambda: f.read(1024 * 1024), b""):
         source_hash.update(chunk)
 expected_hash = source_hash.hexdigest()
 
-# Guard: DR không được đang active
+# Guard: abort if DR is already active
 if os.path.exists(marker):
     raise SystemExit("DR is marked active; refusing standby artifact update")
 
@@ -234,7 +234,7 @@ ssh_base = [
     f"amz@{dr_app}"
 ]
 
-# Probe: service state + current hash
+# Probe: service state + current hash on DR app VM
 probe = run(ssh_base + [
     "if systemctl is-active --quiet wifi-backend.service; then "
     "echo DR_BACKEND_ACTIVE; exit 20; fi; "
@@ -253,11 +253,11 @@ if current_hash == expected_hash:
     print("DR_STANDBY_ARTIFACT_ALREADY_MATCHES sha256=" + expected_hash)
     raise SystemExit(0)
 
-# Copy JAR từ jump host sang app VM
+# Copy JAR from jump host to app VM
 run(["scp", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no",
      "-o", "ConnectTimeout=10", host_jar, f"amz@{dr_app}:{app_jar}"])
 
-# Atomic replace trên app VM
+# Atomic replace on app VM via bash -s
 guest_lines = [
     "set -eu",
     "jar=" + app_jar,
@@ -284,7 +284,7 @@ run(ssh_base + ["bash -s"], input_data=guest.encode("utf-8"))
 if os.path.exists(marker):
     raise SystemExit("DR failover began during artifact sync; inspect manually")
 
-# Cleanup JAR trên jump host
+# Cleanup JAR on jump host
 try:
     os.remove(host_jar)
 except OSError:
