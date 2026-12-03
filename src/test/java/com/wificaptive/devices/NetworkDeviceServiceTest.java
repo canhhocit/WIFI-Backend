@@ -120,7 +120,7 @@ class NetworkDeviceServiceTest {
                 "1.0.9.15",
                 20,
                 55,
-                UUID.fromString("00000000-0000-0000-0000-000000007200")
+                7200L
         );
         when(gwnCloudGatewayAdapter.fetchDevicesFromCloud()).thenReturn(List.of(cloudDev));
         when(deviceRepository.findByMacAddress("00:1A:2B:3C:4D:5E")).thenReturn(Optional.of(oldDevice));
@@ -197,11 +197,11 @@ class NetworkDeviceServiceTest {
     void testSyncFromGrandstream_newDevices_classifiesRouterAndApWithoutDefaultLocation() {
         GwnDeviceSyncDto routerDto = new GwnDeviceSyncDto(
                 "EC:74:D7:98:B0:42", "GWN7002", "GWN7002", "Grandstream",
-                "192.168.80.1", "ONLINE", "1.0.11.18", 10, 35, UUID.fromString("00000000-0000-0000-0000-000000001000")
+                "192.168.80.1", "ONLINE", "1.0.11.18", 10, 35, 1000L
         );
         GwnDeviceSyncDto apDto = new GwnDeviceSyncDto(
                 "C0:74:AD:11:22:33", "GWN7660", "GWN7660", "Grandstream",
-                "192.168.80.20", "ONLINE", "1.0.25.10", 8, 30, UUID.fromString("00000000-0000-0000-0000-000000001000")
+                "192.168.80.20", "ONLINE", "1.0.25.10", 8, 30, 1000L
         );
 
         when(gwnCloudGatewayAdapter.fetchDevicesFromCloud()).thenReturn(List.of(routerDto, apDto));

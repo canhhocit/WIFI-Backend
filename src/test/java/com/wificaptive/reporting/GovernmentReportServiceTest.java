@@ -1,5 +1,7 @@
 package com.wificaptive.reporting;
 
+import java.util.UUID;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wificaptive.archive.repository.DailyLocationSessionStatsRepository;
 import com.wificaptive.geography.entity.AdministrativeUnit;
@@ -67,32 +69,32 @@ class GovernmentReportServiceTest {
     @Test
     void testGenerateReport_ComputesRealMetricsWithoutHardcodedValues() {
         AdministrativeUnit districtHb = new AdministrativeUnit();
-        districtHb.setId(1L);
+        districtHb.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         districtHb.setCode("HP_HB");
         districtHb.setName("Quận Hồng Bàng");
         districtHb.setLevel(2);
 
         AdministrativeUnit districtAd = new AdministrativeUnit();
-        districtAd.setId(2L);
+        districtAd.setId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
         districtAd.setCode("HP_AD");
         districtAd.setName("Huyện An Dương");
         districtAd.setLevel(2);
 
         WifiLocation loc1 = new WifiLocation();
-        loc1.setId(10L);
+        loc1.setId(UUID.fromString("00000000-0000-0000-0000-000000000010"));
         loc1.setAdminUnit(districtHb);
         loc1.setActive(true);
 
         when(locationRepository.findAllWithAdminUnitAndDeletedFalse()).thenReturn(List.of(loc1));
-        when(sessionRepository.countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(any(), any())).thenReturn(73L);
-        when(sessionRepository.sumTotalBytesBetween(any(), any())).thenReturn(52L * 1024 * 1024); // 52 MB
+        when(sessionRepository.countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(any(), any())).thenReturn(UUID.fromString("00000000-0000-0000-0000-000000000073"));
+        when(sessionRepository.sumTotalBytesBetween(any(), any())).thenReturn(UUID.fromString("00000000-0000-0000-0000-000000000052") * 1024 * 1024); // 52 MB
         when(sessionRepository.sumSessionStatsGroupByLocationBetween(any(), any()))
-                .thenReturn(List.<Object[]>of(new Object[]{10L, 73L, 52L * 1024 * 1024}));
+                .thenReturn(List.<Object[]>of(new Object[]{UUID.fromString("00000000-0000-0000-0000-000000000010"), UUID.fromString("00000000-0000-0000-0000-000000000073"), UUID.fromString("00000000-0000-0000-0000-000000000052") * 1024 * 1024}));
 
         Instant tStart = Instant.now().minus(3, ChronoUnit.HOURS);
         Instant tResolved = Instant.now().minus(1, ChronoUnit.HOURS); // 2.0h MTTR
         IncidentTicket ticket = new IncidentTicket();
-        ticket.setLocationId(10L);
+        ticket.setLocationId(UUID.fromString("00000000-0000-0000-0000-000000000010"));
         ticket.setStatus("RESOLVED");
         ticket.setCreatedAt(tStart);
         ticket.setResolvedAt(tResolved);
@@ -101,7 +103,7 @@ class GovernmentReportServiceTest {
                 .thenReturn(List.of(ticket));
 
         SurveyQuestion rq = new SurveyQuestion();
-        rq.setId(100L);
+        rq.setId(UUID.fromString("00000000-0000-0000-0000-000000000100"));
         rq.setQuestionType("RATING");
         when(surveyQuestionRepository.findAll()).thenReturn(List.of(rq));
 
@@ -122,7 +124,7 @@ class GovernmentReportServiceTest {
         assertEquals(1584, report.totalTargetLocations());
         assertEquals(1, report.activeLocations());
         assertEquals(100.0, report.networkAvailabilityRate());
-        assertEquals(73L, report.totalCitizenSessions());
+        assertEquals(UUID.fromString("00000000-0000-0000-0000-000000000073"), report.totalCitizenSessions());
         assertEquals(50.0, report.citizenSatisfactionRate()); // 1 out of 2 >= 4 stars
         assertEquals(1, report.totalIncidentsReported());
         assertEquals(100.0, report.telecomSlaComplianceRate());
@@ -141,13 +143,13 @@ class GovernmentReportServiceTest {
     @Test
     void testGenerateReport_MergesArchivedDailySessionStatsWithHotSessions() {
         AdministrativeUnit unit = new AdministrativeUnit();
-        unit.setId(1L);
+        unit.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         unit.setCode("HP_P_TEST");
         unit.setName("Phường Hồng Bàng");
         unit.setLevel(2);
 
         WifiLocation loc = new WifiLocation();
-        loc.setId(10L);
+        loc.setId(UUID.fromString("00000000-0000-0000-0000-000000000010"));
         loc.setAdminUnit(unit);
         loc.setActive(true);
 
@@ -155,20 +157,20 @@ class GovernmentReportServiceTest {
         reportService.setDailyStatsRepository(dailyStatsMock);
 
         when(locationRepository.findAllWithAdminUnitAndDeletedFalse()).thenReturn(List.of(loc));
-        when(sessionRepository.countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(any(), any())).thenReturn(20L);
-        when(sessionRepository.sumTotalBytesBetween(any(), any())).thenReturn(1000L);
+        when(sessionRepository.countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(any(), any())).thenReturn(UUID.fromString("00000000-0000-0000-0000-000000000020"));
+        when(sessionRepository.sumTotalBytesBetween(any(), any())).thenReturn(UUID.fromString("00000000-0000-0000-0000-000000001000"));
         when(sessionRepository.sumSessionStatsGroupByLocationBetween(any(), any()))
-                .thenReturn(List.<Object[]>of(new Object[]{10L, 20L, 1000L}));
+                .thenReturn(List.<Object[]>of(new Object[]{UUID.fromString("00000000-0000-0000-0000-000000000010"), UUID.fromString("00000000-0000-0000-0000-000000000020"), UUID.fromString("00000000-0000-0000-0000-000000001000")}));
 
-        when(dailyStatsMock.sumSessionsBetween(any(), any())).thenReturn(80L);
-        when(dailyStatsMock.sumBytesBetween(any(), any())).thenReturn(4000L);
+        when(dailyStatsMock.sumSessionsBetween(any(), any())).thenReturn(UUID.fromString("00000000-0000-0000-0000-000000000080"));
+        when(dailyStatsMock.sumBytesBetween(any(), any())).thenReturn(UUID.fromString("00000000-0000-0000-0000-000000004000"));
         when(dailyStatsMock.sumStatsByLocationBetween(any(), any()))
-                .thenReturn(List.<Object[]>of(new Object[]{10L, 80L, 4000L}));
+                .thenReturn(List.<Object[]>of(new Object[]{UUID.fromString("00000000-0000-0000-0000-000000000010"), UUID.fromString("00000000-0000-0000-0000-000000000080"), UUID.fromString("00000000-0000-0000-0000-000000004000")}));
 
         when(adminUnitRepository.findByLevelOrderByCodeAsc(2)).thenReturn(List.of(unit));
 
         GovernmentReportDto report = reportService.generateReport("YEAR");
-        assertEquals(100L, report.totalCitizenSessions());
-        assertEquals(100L, report.districtBreakdown().get(0).totalSessions());
+        assertEquals(UUID.fromString("00000000-0000-0000-0000-000000000100"), report.totalCitizenSessions());
+        assertEquals(UUID.fromString("00000000-0000-0000-0000-000000000100"), report.districtBreakdown().get(0).totalSessions());
     }
 }

@@ -1,5 +1,7 @@
 package com.wificaptive.network;
 
+import java.util.UUID;
+
 import com.wificaptive.network.entity.AccessLogRetention;
 import com.wificaptive.network.repository.AccessLogRetentionRepository;
 import com.wificaptive.network.service.AccessLogRetentionService;
@@ -38,16 +40,16 @@ class AccessLogRetentionServiceTest {
                 .thenAnswer(inv -> inv.getArgument(0));
 
         AccessLogRetention record = retentionService.recordSessionCompletion(
-                100L,
+                UUID.fromString("00000000-0000-0000-0000-000000000100"),
                 "sess_12345",
                 "00:11:22:33:44:55",
                 "192.168.1.50",
-                1L,
+                UUID.fromString("00000000-0000-0000-0000-000000000001"),
                 "Nhà văn hóa An Dương",
                 "0912345678",
                 now,
                 disconnected,
-                5400L,
+                540L,
                 10485760L,
                 20971520L,
                 "EXPIRED"

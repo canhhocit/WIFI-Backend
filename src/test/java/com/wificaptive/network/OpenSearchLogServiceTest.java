@@ -1,5 +1,7 @@
 package com.wificaptive.network;
 
+import java.util.UUID;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import com.wificaptive.network.config.OpensearchProperties;
@@ -145,12 +147,12 @@ class OpenSearchLogServiceTest {
     @Test
     void testBulkIndexSearchStatusAndExpiredIndexCleanup() {
         AccessLogRetention rec = new AccessLogRetention();
-        rec.setId(501L);
-        rec.setSessionId(1001L);
+        rec.setId(UUID.fromString("00000000-0000-0000-0000-000000000501"));
+        rec.setSessionId(UUID.fromString("00000000-0000-0000-0000-000000001001"));
         rec.setSessionToken("tok-os-1");
         rec.setClientMac("AA:BB:CC:DD:EE:01");
         rec.setClientIp("192.168.80.25");
-        rec.setLocationId(7L);
+        rec.setLocationId(UUID.fromString("00000000-0000-0000-0000-000000000007"));
         rec.setLocationName("NVH So 7");
         rec.setAuthenticatedAt(Instant.parse("2026-11-15T05:00:00Z"));
         rec.setRetainedUntil(Instant.parse("2027-11-15T05:00:00Z"));
@@ -167,10 +169,10 @@ class OpenSearchLogServiceTest {
         assertTrue(status.enabled());
         assertTrue(status.reachable());
         assertEquals("GREEN", status.clusterStatus());
-        assertEquals(42L, status.indexedDocumentCount());
+        assertEquals(UUID.fromString("00000000-0000-0000-0000-000000000042"), status.indexedDocumentCount());
 
         Page<AccessLogRetentionDto> page = openSearchService.searchLogs(
-                "aa:bb", 7L,
+                "aa:bb", UUID.fromString("00000000-0000-0000-0000-000000000007"),
                 Instant.parse("2026-01-01T00:00:00Z"),
                 Instant.parse("2026-12-31T00:00:00Z"),
                 PageRequest.of(0, 10)

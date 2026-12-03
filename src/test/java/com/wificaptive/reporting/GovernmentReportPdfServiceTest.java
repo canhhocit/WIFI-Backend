@@ -1,5 +1,7 @@
 package com.wificaptive.reporting;
 
+import java.util.UUID;
+
 import com.wificaptive.reporting.dto.DistrictStatDto;
 import com.wificaptive.reporting.dto.GovernmentReportDto;
 import com.wificaptive.reporting.service.GovernmentReportPdfService;
@@ -41,7 +43,7 @@ class GovernmentReportPdfServiceTest {
                 1584,
                 4,
                 80.0,
-                112L,
+                UUID.fromString("00000000-0000-0000-0000-000000000112"),
                 0.18,
                 96.5,
                 0,

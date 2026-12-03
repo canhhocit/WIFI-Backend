@@ -1,5 +1,7 @@
 package com.wificaptive.geography;
 
+import java.util.UUID;
+
 import com.wificaptive.authentication.entity.AdminRole;
 import com.wificaptive.authentication.entity.AdminUser;
 import com.wificaptive.authentication.repository.AdminUserRepository;
@@ -48,18 +50,18 @@ class AdminScopeServiceTest {
         adminScopeService = new AdminScopeService(adminUserRepository, unitRepository, locationRepository);
 
         city = new AdministrativeUnit("HP", "Thành phố Hải Phòng", 1, "/HP/");
-        city.setId(1L);
+        city.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
 
         districtHongBang = new AdministrativeUnit("HP_HB", "Quận Hồng Bàng", 2, "/HP/HP_HB/");
-        districtHongBang.setId(2L);
+        districtHongBang.setId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
         districtHongBang.setParent(city);
 
         wardHoangVanThu = new AdministrativeUnit("HP_HB_HVTHU", "Phường Hoàng Văn Thụ", 3, "/HP/HP_HB/HP_HB_HVTHU/");
-        wardHoangVanThu.setId(17L);
+        wardHoangVanThu.setId(UUID.fromString("00000000-0000-0000-0000-000000000017"));
         wardHoangVanThu.setParent(districtHongBang);
 
         wardThuongLy = new AdministrativeUnit("HP_HB_THUONGLY", "Phường Thượng Lý", 3, "/HP/HP_HB/HP_HB_THUONGLY/");
-        wardThuongLy.setId(22L);
+        wardThuongLy.setId(UUID.fromString("00000000-0000-0000-0000-000000000022"));
         wardThuongLy.setParent(districtHongBang);
     }
 
@@ -70,71 +72,71 @@ class AdminScopeServiceTest {
 
     @Test
     void testExpandUnitAndDescendantIds_DistrictIncludesChildWards() {
-        when(unitRepository.findById(2L)).thenReturn(Optional.of(districtHongBang));
+        when(unitRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000002"))).thenReturn(Optional.of(districtHongBang));
         when(unitRepository.findByPathStartingWith("/HP/HP_HB/"))
                 .thenReturn(List.of(districtHongBang, wardHoangVanThu, wardThuongLy));
-        when(unitRepository.findByParentIdOrderByCodeAsc(2L))
+        when(unitRepository.findByParentIdOrderByCodeAsc(UUID.fromString("00000000-0000-0000-0000-000000000002")))
                 .thenReturn(List.of(wardHoangVanThu, wardThuongLy));
 
-        Set<Long> expanded = adminScopeService.expandUnitAndDescendantIds(2L);
+        Set<UUID> expanded = adminScopeService.expandUnitAndDescendantIds(UUID.fromString("00000000-0000-0000-0000-000000000002"));
 
-        assertThat(expanded).containsExactly(2L, 17L, 22L);
+        assertThat(expanded).containsExactly(UUID.fromString("00000000-0000-0000-0000-000000000002"), UUID.fromString("00000000-0000-0000-0000-000000000017"), UUID.fromString("00000000-0000-0000-0000-000000000022"));
     }
 
     @Test
     void testGetCurrentUserScopedUnitIds_DistrictOfficerSeesDistrictAndChildWards() {
         AdminUser officer = new AdminUser("hongbang_officer", "hash", "hb@hp.gov.vn", "Cán bộ Hồng Bàng", AdminRole.ROLE_DISTRICT_OFFICER, true);
-        officer.setId(10L);
-        officer.setAdminUnitId(2L);
+        officer.setId(UUID.fromString("00000000-0000-0000-0000-000000000010"));
+        officer.setAdminUnitId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
 
         UserPrincipal principal = UserPrincipal.create(officer);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
 
-        when(adminUserRepository.findById(10L)).thenReturn(Optional.of(officer));
-        when(unitRepository.findById(2L)).thenReturn(Optional.of(districtHongBang));
+        when(adminUserRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000010"))).thenReturn(Optional.of(officer));
+        when(unitRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000002"))).thenReturn(Optional.of(districtHongBang));
         when(unitRepository.findByPathStartingWith("/HP/HP_HB/"))
                 .thenReturn(List.of(districtHongBang, wardHoangVanThu, wardThuongLy));
-        when(unitRepository.findByParentIdOrderByCodeAsc(2L))
+        when(unitRepository.findByParentIdOrderByCodeAsc(UUID.fromString("00000000-0000-0000-0000-000000000002")))
                 .thenReturn(List.of(wardHoangVanThu, wardThuongLy));
 
-        Set<Long> scopedIds = adminScopeService.getCurrentUserScopedUnitIds();
+        Set<UUID> scopedIds = adminScopeService.getCurrentUserScopedUnitIds();
 
-        assertThat(scopedIds).containsExactly(2L, 17L, 22L);
+        assertThat(scopedIds).containsExactly(UUID.fromString("00000000-0000-0000-0000-000000000002"), UUID.fromString("00000000-0000-0000-0000-000000000017"), UUID.fromString("00000000-0000-0000-0000-000000000022"));
     }
 
     @Test
     void testGetCurrentUserScopedUnitIds_CommuneOfficerSeesOnlyAssignedWard() {
         AdminUser communeOfficer = new AdminUser("hvthu_officer", "hash", "hvt@hp.gov.vn", "Cán bộ Hoàng Văn Thụ", AdminRole.ROLE_COMMUNE_OFFICER, true);
-        communeOfficer.setId(11L);
-        communeOfficer.setAdminUnitId(17L);
+        communeOfficer.setId(UUID.fromString("00000000-0000-0000-0000-000000000011"));
+        communeOfficer.setAdminUnitId(UUID.fromString("00000000-0000-0000-0000-000000000017"));
 
         UserPrincipal principal = UserPrincipal.create(communeOfficer);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
 
-        when(adminUserRepository.findById(11L)).thenReturn(Optional.of(communeOfficer));
-        when(unitRepository.findById(17L)).thenReturn(Optional.of(wardHoangVanThu));
+        when(adminUserRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000011"))).thenReturn(Optional.of(communeOfficer));
+        when(unitRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000017"))).thenReturn(Optional.of(wardHoangVanThu));
         when(unitRepository.findByPathStartingWith("/HP/HP_HB/HP_HB_HVTHU/"))
                 .thenReturn(List.of(wardHoangVanThu));
-        when(unitRepository.findByParentIdOrderByCodeAsc(17L)).thenReturn(List.of());
+        when(unitRepository.findByParentIdOrderByCodeAsc(UUID.fromString("00000000-0000-0000-0000-000000000017"))).thenReturn(List.of());
 
-        Set<Long> scopedIds = adminScopeService.getCurrentUserScopedUnitIds();
+        Set<UUID> scopedIds = adminScopeService.getCurrentUserScopedUnitIds();
 
-        assertThat(scopedIds).containsExactly(17L);
+        assertThat(scopedIds).containsExactly(UUID.fromString("00000000-0000-0000-0000-000000000017"));
     }
 
     @Test
     void testGetCurrentUserScopedUnitIds_SottttAdminIsUnrestricted() {
         AdminUser sotttt = new AdminUser("sotttt_admin", "hash", "sotttt@hp.gov.vn", "Cán bộ Sở TT&TT", AdminRole.ROLE_SOTTTT_ADMIN, true);
-        sotttt.setId(12L);
-        sotttt.setAdminUnitId(1L);
+        sotttt.setId(UUID.fromString("00000000-0000-0000-0000-000000000012"));
+        sotttt.setAdminUnitId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
 
         UserPrincipal principal = UserPrincipal.create(sotttt);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
 
-        when(adminUserRepository.findById(12L)).thenReturn(Optional.of(sotttt));
+        when(adminUserRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000012"))).thenReturn(Optional.of(sotttt));
 
         assertThat(adminScopeService.getCurrentUserScopedUnitIds()).isNull();
     }

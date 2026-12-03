@@ -1,5 +1,7 @@
 package com.wificaptive.sessions;
 
+import java.util.UUID;
+
 import com.wificaptive.audit.service.AuditService;
 import com.wificaptive.common.exception.BadRequestException;
 import com.wificaptive.gateway.adapter.GatewayAdapter;
@@ -49,38 +51,38 @@ class GuestSessionServiceTest {
     @Test
     void testRevokeSession_Success() {
         GuestSession session = new GuestSession();
-        session.setId(10L);
+        session.setId(UUID.fromString("00000000-0000-0000-0000-000000000010"));
         session.setSessionToken("sess_abc");
         session.setMacAddress("00:aa:bb:cc:dd:ee");
         session.setIpAddress("192.168.1.55");
         session.setGatewayReference("MOCK-REF-10");
         session.setStatus(SessionStatus.AUTHORIZED);
 
-        when(sessionRepository.findById(10L)).thenReturn(Optional.of(session));
-        when(gatewayAdapter.revokeSession(10L, "00:aa:bb:cc:dd:ee", "192.168.1.55", "MOCK-REF-10"))
+        when(sessionRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000010"))).thenReturn(Optional.of(session));
+        when(gatewayAdapter.revokeSession(UUID.fromString("00000000-0000-0000-0000-000000000010"), "00:aa:bb:cc:dd:ee", "192.168.1.55", "MOCK-REF-10"))
                 .thenReturn(GatewayRevokeResult.success(true, "Revoked", 5));
         when(sessionRepository.save(any(GuestSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        GuestSessionDto result = sessionService.revokeSession(10L, "Violation of terms", "admin");
+        GuestSessionDto result = sessionService.revokeSession(UUID.fromString("00000000-0000-0000-0000-000000000010"), "Violation of terms", "admin");
 
         assertNotNull(result);
         assertEquals(SessionStatus.REVOKED, result.getStatus());
         assertEquals("Violation of terms", result.getRevokeReason());
         assertEquals("admin", result.getRevokedBy());
 
-        verify(gatewayAdapter).revokeSession(10L, "00:aa:bb:cc:dd:ee", "192.168.1.55", "MOCK-REF-10");
+        verify(gatewayAdapter).revokeSession(UUID.fromString("00000000-0000-0000-0000-000000000010"), "00:aa:bb:cc:dd:ee", "192.168.1.55", "MOCK-REF-10");
     }
 
     @Test
     void testRevokeSession_AlreadyRevoked_ThrowsBadRequest() {
         GuestSession session = new GuestSession();
-        session.setId(11L);
+        session.setId(UUID.fromString("00000000-0000-0000-0000-000000000011"));
         session.setStatus(SessionStatus.REVOKED);
 
-        when(sessionRepository.findById(11L)).thenReturn(Optional.of(session));
+        when(sessionRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000011"))).thenReturn(Optional.of(session));
 
         assertThrows(BadRequestException.class, () ->
-                sessionService.revokeSession(11L, "Double revoke attempt", "admin"));
+                sessionService.revokeSession(UUID.fromString("00000000-0000-0000-0000-000000000011"), "Double revoke attempt", "admin"));
 
         verifyNoInteractions(gatewayAdapter);
     }
@@ -88,13 +90,13 @@ class GuestSessionServiceTest {
     @Test
     void testCheckAndExpireSessions_PassivatesExpiredSessions() {
         GuestSession session1 = new GuestSession();
-        session1.setId(21L);
+        session1.setId(UUID.fromString("00000000-0000-0000-0000-000000000021"));
         session1.setMacAddress("00:11:22:33:44:01");
         session1.setStatus(SessionStatus.AUTHORIZED);
         session1.setExpiresAt(Instant.now().minusSeconds(100));
 
         GuestSession session2 = new GuestSession();
-        session2.setId(22L);
+        session2.setId(UUID.fromString("00000000-0000-0000-0000-000000000022"));
         session2.setMacAddress("00:11:22:33:44:02");
         session2.setStatus(SessionStatus.AUTHORIZED);
         session2.setExpiresAt(Instant.now().minusSeconds(200));
@@ -129,7 +131,7 @@ class GuestSessionServiceTest {
 
         // 1. Phiên thật đang online trên GWN Cloud -> phải giữ AUTHORIZED và cập nhật lưu lượng + hostname
         GuestSession onlineSession = new GuestSession();
-        onlineSession.setId(66L);
+        onlineSession.setId(UUID.fromString("00000000-0000-0000-0000-000000000066"));
         onlineSession.setMacAddress("a0-51-0b-30-8c-98");
         onlineSession.setGuestName("Guest User");
         onlineSession.setStatus(SessionStatus.AUTHORIZED);
@@ -138,7 +140,7 @@ class GuestSessionServiceTest {
 
         // 2. Phiên test giả không tồn tại trên Cloud (40001) quá grace period -> phải EXPIRED
         GuestSession ghostSession = new GuestSession();
-        ghostSession.setId(65L);
+        ghostSession.setId(UUID.fromString("00000000-0000-0000-0000-000000000065"));
         ghostSession.setMacAddress("02:4b:e0:42:62:48");
         ghostSession.setStatus(SessionStatus.AUTHORIZED);
         ghostSession.setAuthorizedAt(now.minusSeconds(1800));
@@ -146,7 +148,7 @@ class GuestSessionServiceTest {
 
         // 3. Phiên đã rời mạng quá 15 phút (idle 40 phút) -> phải EXPIRED
         GuestSession idleSession = new GuestSession();
-        idleSession.setId(64L);
+        idleSession.setId(UUID.fromString("00000000-0000-0000-0000-000000000064"));
         idleSession.setMacAddress("5a-8a-27-70-52-15");
         idleSession.setStatus(SessionStatus.AUTHORIZED);
         idleSession.setAuthorizedAt(now.minusSeconds(3600));
@@ -154,7 +156,7 @@ class GuestSessionServiceTest {
 
         // 4. Phiên khi API Cloud tạm lỗi mạng -> phải fail-safe giữ nguyên AUTHORIZED
         GuestSession unreachableSession = new GuestSession();
-        unreachableSession.setId(67L);
+        unreachableSession.setId(UUID.fromString("00000000-0000-0000-0000-000000000067"));
         unreachableSession.setMacAddress("aa-bb-cc-dd-ee-ff");
         unreachableSession.setStatus(SessionStatus.AUTHORIZED);
         unreachableSession.setAuthorizedAt(now.minusSeconds(1800));
@@ -168,13 +170,13 @@ class GuestSessionServiceTest {
         when(cloudAdapter.fetchClientInfoFromCloud("a0-51-0b-30-8c-98"))
                 .thenReturn(new com.wificaptive.gateway.dto.GwnClientLiveStatus(
                         true, true, false, "A0:51:0B:30:8C:98", "DESKTOP-GNQ6SIQ", "192.168.80.137",
-                        "Windows", 41093914L, 59607655L, "EC:74:D7:98:B0:42", now.minusSeconds(120), true));
+                        "Windows", UUID.fromString("00000000-0000-0000-0000-000041093914"), UUID.fromString("00000000-0000-0000-0000-000059607655"), "EC:74:D7:98:B0:42", now.minusSeconds(120), true));
         when(cloudAdapter.fetchClientInfoFromCloud("02:4b:e0:42:62:48"))
                 .thenReturn(com.wificaptive.gateway.dto.GwnClientLiveStatus.notFound("02:4B:E0:42:62:48"));
         when(cloudAdapter.fetchClientInfoFromCloud("5a-8a-27-70-52-15"))
                 .thenReturn(new com.wificaptive.gateway.dto.GwnClientLiveStatus(
                         true, true, false, "5A:8A:27:70:52:15", "", "192.168.80.208",
-                        "iOS", 8800805L, 4355120L, "EC:74:D7:98:B0:42", now.minusSeconds(2400), true));
+                        "iOS", UUID.fromString("00000000-0000-0000-0000-000008800805"), UUID.fromString("00000000-0000-0000-0000-000004355120"), "EC:74:D7:98:B0:42", now.minusSeconds(2400), true));
         when(cloudAdapter.fetchClientInfoFromCloud("aa-bb-cc-dd-ee-ff"))
                 .thenReturn(com.wificaptive.gateway.dto.GwnClientLiveStatus.unreachable("AA:BB:CC:DD:EE:FF"));
 
@@ -187,8 +189,8 @@ class GuestSessionServiceTest {
         assertEquals(1, summary.skippedCount()); // unreachableSession
 
         assertEquals(SessionStatus.AUTHORIZED, onlineSession.getStatus());
-        assertEquals(41093914L, onlineSession.getBytesDownloaded());
-        assertEquals(59607655L, onlineSession.getBytesUploaded());
+        assertEquals(UUID.fromString("00000000-0000-0000-0000-000041093914"), onlineSession.getBytesDownloaded());
+        assertEquals(UUID.fromString("00000000-0000-0000-0000-000059607655"), onlineSession.getBytesUploaded());
         assertEquals("DESKTOP-GNQ6SIQ", onlineSession.getGuestName());
 
         assertEquals(SessionStatus.EXPIRED, ghostSession.getStatus());
@@ -210,7 +212,7 @@ class GuestSessionServiceTest {
 
         // 1. Desktop vừa đăng nhập 5 phút trước, GWN giữ lastactiveTime cũ từ 4 tiếng trước (pre-session) -> phải GIỮ AUTHORIZED
         GuestSession desktopSession = new GuestSession();
-        desktopSession.setId(93L);
+        desktopSession.setId(UUID.fromString("00000000-0000-0000-0000-000000000093"));
         desktopSession.setMacAddress("a0-51-0b-30-8c-98");
         desktopSession.setGuestName("Guest User");
         desktopSession.setStatus(SessionStatus.AUTHORIZED);
@@ -219,7 +221,7 @@ class GuestSessionServiceTest {
 
         // 2. Phiên có lưu lượng tăng thêm giữa 2 lần sync dù lastactiveTime cũ -> phải GIỮ AUTHORIZED
         GuestSession growingTrafficSession = new GuestSession();
-        growingTrafficSession.setId(94L);
+        growingTrafficSession.setId(UUID.fromString("00000000-0000-0000-0000-000000000094"));
         growingTrafficSession.setMacAddress("11-22-33-44-55-66");
         growingTrafficSession.setStatus(SessionStatus.AUTHORIZED);
         growingTrafficSession.setAuthorizedAt(now.minusSeconds(3600));
@@ -230,7 +232,7 @@ class GuestSessionServiceTest {
 
         // 3. Phiên chưa hết TTL bị đóng nhầm trước đó (revokedBy=null) nhưng GWN Cloud xác nhận còn online -> phải KHÔI PHỤC AUTHORIZED
         GuestSession prematurelyExpired = new GuestSession();
-        prematurelyExpired.setId(90L);
+        prematurelyExpired.setId(UUID.fromString("00000000-0000-0000-0000-000000000090"));
         prematurelyExpired.setMacAddress("1e-ac-d1-82-1c-15");
         prematurelyExpired.setStatus(SessionStatus.EXPIRED);
         prematurelyExpired.setAuthorizedAt(now.minusSeconds(2400));
@@ -240,7 +242,7 @@ class GuestSessionServiceTest {
 
         // 4. Phiên cũ đã bị thay thế ("Đăng nhập phiên mới thay thế") -> KHÔNG được khôi phục
         GuestSession replacedOld = new GuestSession();
-        replacedOld.setId(91L);
+        replacedOld.setId(UUID.fromString("00000000-0000-0000-0000-000000000091"));
         replacedOld.setMacAddress("96-82-f7-53-ed-8d");
         replacedOld.setStatus(SessionStatus.EXPIRED);
         replacedOld.setAuthorizedAt(now.minusSeconds(3000));
@@ -257,7 +259,7 @@ class GuestSessionServiceTest {
         when(cloudAdapter.fetchClientInfoFromCloud("a0-51-0b-30-8c-98"))
                 .thenReturn(new com.wificaptive.gateway.dto.GwnClientLiveStatus(
                         true, true, false, "A0:51:0B:30:8C:98", "DESKTOP-GNQ6SIQ", "192.168.80.137",
-                        "Windows", 99464038L, 133353740L, "EC:74:D7:98:B0:42", now.minusSeconds(14400), true, true));
+                        "Windows", UUID.fromString("00000000-0000-0000-0000-000099464038"), UUID.fromString("00000000-0000-0000-0000-000133353740"), "EC:74:D7:98:B0:42", now.minusSeconds(14400), true, true));
         when(cloudAdapter.fetchClientInfoFromCloud("11-22-33-44-55-66"))
                 .thenReturn(new com.wificaptive.gateway.dto.GwnClientLiveStatus(
                         true, true, false, "11:22:33:44:55:66", "Phone", "192.168.80.199",
@@ -289,7 +291,7 @@ class GuestSessionServiceTest {
                 cloudAdapter, meshMonitor, 15, 3);
 
         GuestSession active = new GuestSession();
-        active.setId(88L);
+        active.setId(UUID.fromString("00000000-0000-0000-0000-000000000088"));
         active.setSessionToken("sess_block_88");
         active.setMacAddress("aa:bb:cc:11:22:33");
         active.setIpAddress("192.168.80.120");
@@ -297,7 +299,7 @@ class GuestSessionServiceTest {
         active.setStatus(SessionStatus.AUTHORIZED);
 
         when(sessionRepository.findAuthorizedByCleanMac("AABBCC112233")).thenReturn(List.of(active));
-        when(gatewayAdapter.revokeSession(88L, "aa:bb:cc:11:22:33", "192.168.80.120", "GWN-BP-88"))
+        when(gatewayAdapter.revokeSession(UUID.fromString("00000000-0000-0000-0000-000000000088"), "aa:bb:cc:11:22:33", "192.168.80.120", "GWN-BP-88"))
                 .thenReturn(GatewayRevokeResult.success(false, "Revoked", 10));
 
         int revoked = blockService.enforceHardwareMacBlock("aa:bb:cc:11:22:33", "admin", "Spam");

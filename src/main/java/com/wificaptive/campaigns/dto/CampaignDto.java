@@ -14,8 +14,8 @@ public class CampaignDto {
     private List<String> galleryUrls = new ArrayList<>();
     private String videoUrl;
     private String actionUrl;
-    private Long targetAdminUnitId;
-    private Long targetLocationId;
+    private UUID targetAdminUnitId;
+    private UUID targetLocationId;
     private int priority;
     private Instant startTime;
     private Instant endTime;
@@ -105,10 +105,10 @@ public class CampaignDto {
     public void setVideoUrl(String videoUrl) { this.videoUrl = videoUrl; }
     public String getActionUrl() { return actionUrl; }
     public void setActionUrl(String actionUrl) { this.actionUrl = actionUrl; }
-    public Long getTargetAdminUnitId() { return targetAdminUnitId; }
-    public void setTargetAdminUnitId(Long targetAdminUnitId) { this.targetAdminUnitId = targetAdminUnitId; }
-    public Long getTargetLocationId() { return targetLocationId; }
-    public void setTargetLocationId(Long targetLocationId) { this.targetLocationId = targetLocationId; }
+    public UUID getTargetAdminUnitId() { return targetAdminUnitId; }
+    public void setTargetAdminUnitId(UUID targetAdminUnitId) { this.targetAdminUnitId = targetAdminUnitId; }
+    public UUID getTargetLocationId() { return targetLocationId; }
+    public void setTargetLocationId(UUID targetLocationId) { this.targetLocationId = targetLocationId; }
     public int getPriority() { return priority; }
     public void setPriority(int priority) { this.priority = priority; }
     public Instant getStartTime() { return startTime; }

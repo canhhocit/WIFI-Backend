@@ -1,5 +1,7 @@
 package com.wificaptive.network;
 
+import java.util.UUID;
+
 import com.wificaptive.network.dto.CreateBlacklistRequest;
 import com.wificaptive.network.dto.MacBlacklistDto;
 import com.wificaptive.network.entity.MacBlacklist;
@@ -53,7 +55,7 @@ class MacBlacklistServiceTest {
                 .thenReturn(Optional.empty());
 
         MacBlacklist saved = new MacBlacklist();
-        saved.setId(10L);
+        saved.setId(UUID.fromString("00000000-0000-0000-0000-000000000010"));
         saved.setMacAddress("AA:BB:CC:DD:EE:FF");
         saved.setReason(req.reason());
         saved.setBlockedBy("security_admin");
@@ -66,9 +68,9 @@ class MacBlacklistServiceTest {
         assertEquals("AA:BB:CC:DD:EE:FF", result.macAddress());
         assertTrue(result.active());
 
-        when(blacklistRepository.findById(10L)).thenReturn(Optional.of(saved));
+        when(blacklistRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000010"))).thenReturn(Optional.of(saved));
 
-        MacBlacklistDto unblocked = blacklistService.unblock(10L);
+        MacBlacklistDto unblocked = blacklistService.unblock(UUID.fromString("00000000-0000-0000-0000-000000000010"));
         assertFalse(unblocked.active());
     }
 
@@ -81,17 +83,17 @@ class MacBlacklistServiceTest {
         when(blacklistRepository.findByMacAddressIgnoreCase("AA:BB:CC:DD:EE:FF")).thenReturn(Optional.empty());
 
         MacBlacklist saved = new MacBlacklist();
-        saved.setId(20L);
+        saved.setId(UUID.fromString("00000000-0000-0000-0000-000000000020"));
         saved.setMacAddress("AA:BB:CC:DD:EE:FF");
         saved.setReason("Abuse");
         saved.setActive(true);
         when(blacklistRepository.save(any(MacBlacklist.class))).thenReturn(saved);
-        when(blacklistRepository.findById(20L)).thenReturn(Optional.of(saved));
+        when(blacklistRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000020"))).thenReturn(Optional.of(saved));
 
         syncService.addToBlacklist(req, "security_admin");
         verify(guestSessionService).enforceHardwareMacBlock("AA:BB:CC:DD:EE:FF", "security_admin", "Danh sách đen MAC: Abuse");
 
-        syncService.unblock(20L);
+        syncService.unblock(UUID.fromString("00000000-0000-0000-0000-000000000020"));
         verify(guestSessionService).releaseHardwareMacBlock("AA:BB:CC:DD:EE:FF");
     }
 }

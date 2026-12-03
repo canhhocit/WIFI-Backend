@@ -1,5 +1,7 @@
 package com.wificaptive.network;
 
+import java.util.UUID;
+
 import com.wificaptive.audit.service.AuditService;
 import com.wificaptive.common.exception.BadRequestException;
 import com.wificaptive.network.dto.CreateDnsDomainRuleRequest;
@@ -39,7 +41,7 @@ class DnsDomainRuleServiceTest {
     @Test
     void testGetActiveWhitelist() {
         DnsDomainRule r1 = new DnsDomainRule("haiphong.gov.vn", "WHITELIST", "GOV", "City Portal", true);
-        r1.setId(1L);
+        r1.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         when(repository.findByRuleTypeAndActiveTrue("WHITELIST")).thenReturn(List.of(r1));
 
         List<DnsDomainRuleDto> list = service.getActiveWhitelist();
@@ -58,7 +60,7 @@ class DnsDomainRuleServiceTest {
 
         when(repository.existsByDomainName("dichvucong.haiphong.gov.vn")).thenReturn(false);
         DnsDomainRule saved = new DnsDomainRule("dichvucong.haiphong.gov.vn", "WHITELIST", "PUBLIC_SERVICE", "Public Service Portal", true);
-        saved.setId(10L);
+        saved.setId(UUID.fromString("00000000-0000-0000-0000-000000000010"));
         when(repository.save(any(DnsDomainRule.class))).thenReturn(saved);
 
         DnsDomainRuleDto dto = service.createRule(req, "admin");
@@ -83,11 +85,11 @@ class DnsDomainRuleServiceTest {
     @Test
     void testToggleRule_Success() {
         DnsDomainRule r1 = new DnsDomainRule("bet88.com", "BLOCKLIST", "GAMBLING", "Gambling", true);
-        r1.setId(5L);
-        when(repository.findById(5L)).thenReturn(Optional.of(r1));
+        r1.setId(UUID.fromString("00000000-0000-0000-0000-000000000005"));
+        when(repository.findById(UUID.fromString("00000000-0000-0000-0000-000000000005"))).thenReturn(Optional.of(r1));
         when(repository.save(any(DnsDomainRule.class))).thenAnswer(i -> i.getArgument(0));
 
-        DnsDomainRuleDto dto = service.toggleRule(5L, "admin");
+        DnsDomainRuleDto dto = service.toggleRule(UUID.fromString("00000000-0000-0000-0000-000000000005"), "admin");
 
         assertFalse(dto.isActive());
     }

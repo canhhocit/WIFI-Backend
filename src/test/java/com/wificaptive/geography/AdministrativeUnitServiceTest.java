@@ -1,5 +1,7 @@
 package com.wificaptive.geography;
 
+import java.util.UUID;
+
 import com.wificaptive.geography.dto.AdminUnitCreateRequest;
 import com.wificaptive.geography.dto.AdminUnitDto;
 import com.wificaptive.geography.dto.MergeUnitsRequest;
@@ -39,10 +41,10 @@ class AdministrativeUnitServiceTest {
     @BeforeEach
     void setUp() {
         city = new AdministrativeUnit("HP", "Thành phố Hải Phòng", 1, "/HP/");
-        city.setId(1L);
+        city.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
 
         district = new AdministrativeUnit("HP_HB", "Quận Hồng Bàng", 2, "/HP/HP_HB/");
-        district.setId(2L);
+        district.setId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
         district.setParent(city);
     }
 
@@ -52,13 +54,13 @@ class AdministrativeUnitServiceTest {
         req.setCode("HP_HB_P01");
         req.setName("Phường Hoàng Văn Thụ");
         req.setLevel(3);
-        req.setParentId(2L);
+        req.setParentId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
 
         when(unitRepository.findByCode("HP_HB_P01")).thenReturn(Optional.empty());
-        when(unitRepository.findById(2L)).thenReturn(Optional.of(district));
+        when(unitRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000002"))).thenReturn(Optional.of(district));
         when(unitRepository.save(any(AdministrativeUnit.class))).thenAnswer(invocation -> {
             AdministrativeUnit u = invocation.getArgument(0);
-            u.setId(3L);
+            u.setId(UUID.fromString("00000000-0000-0000-0000-000000000003"));
             return u;
         });
 
@@ -74,24 +76,24 @@ class AdministrativeUnitServiceTest {
     @Test
     void testMergeUnits_success() {
         AdministrativeUnit sourceUnit = new AdministrativeUnit("HP_HB_OLD", "Xã Cũ", 3, "/HP/HP_HB/OLD/");
-        sourceUnit.setId(10L);
+        sourceUnit.setId(UUID.fromString("00000000-0000-0000-0000-000000000010"));
 
         AdministrativeUnit targetUnit = new AdministrativeUnit("HP_HB_NEW", "Xã Mới", 3, "/HP/HP_HB/NEW/");
-        targetUnit.setId(20L);
+        targetUnit.setId(UUID.fromString("00000000-0000-0000-0000-000000000020"));
 
         MergeUnitsRequest req = new MergeUnitsRequest();
-        req.setSourceUnitIds(List.of(10L));
-        req.setTargetUnitId(20L);
+        req.setSourceUnitIds(List.of(UUID.fromString("00000000-0000-0000-0000-000000000010")));
+        req.setTargetUnitId(UUID.fromString("00000000-0000-0000-0000-000000000020"));
 
-        when(unitRepository.findById(20L)).thenReturn(Optional.of(targetUnit));
-        when(unitRepository.findById(10L)).thenReturn(Optional.of(sourceUnit));
+        when(unitRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000020"))).thenReturn(Optional.of(targetUnit));
+        when(unitRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000010"))).thenReturn(Optional.of(sourceUnit));
 
         unitService.mergeUnits(req);
 
         assertThat(sourceUnit.getStatus()).isEqualTo("MERGED");
         assertThat(sourceUnit.getMergedTo()).isEqualTo(targetUnit);
         verify(unitRepository).save(sourceUnit);
-        verify(locationRepository).reassignLocationsAdminUnit(10L, 20L);
+        verify(locationRepository).reassignLocationsAdminUnit(UUID.fromString("00000000-0000-0000-0000-000000000010"), UUID.fromString("00000000-0000-0000-0000-000000000020"));
     }
 }
 

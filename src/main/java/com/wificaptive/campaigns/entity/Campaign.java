@@ -32,10 +32,10 @@ public class Campaign {
     private String actionUrl;
 
     @Column(name = "target_admin_unit_id")
-    private Long targetAdminUnitId;
+    private UUID targetAdminUnitId;
 
     @Column(name = "target_location_id")
-    private Long targetLocationId;
+    private UUID targetLocationId;
 
     @Column(nullable = false)
     private int priority = 1;

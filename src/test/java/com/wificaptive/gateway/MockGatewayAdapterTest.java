@@ -1,5 +1,7 @@
 package com.wificaptive.gateway;
 
+import java.util.UUID;
+
 import com.wificaptive.gateway.adapter.MockGatewayAdapter;
 import com.wificaptive.gateway.dto.GatewayAuthResult;
 import com.wificaptive.gateway.dto.GatewayRevokeResult;
@@ -29,7 +31,7 @@ class MockGatewayAdapterTest {
 
     @Test
     void testAuthorizeSessionSuccess() {
-        GatewayAuthResult result = adapter.authorizeSession(101L, "00:11:22:33:44:55", "192.168.1.50", 120);
+        GatewayAuthResult result = adapter.authorizeSession(UUID.fromString("00000000-0000-0000-0000-000000000101"), "00:11:22:33:44:55", "192.168.1.50", 120);
 
         assertTrue(result.isSuccess());
         assertTrue(result.isSimulated());
@@ -41,7 +43,7 @@ class MockGatewayAdapterTest {
     void testAuthorizeSessionSimulatedFailure() {
         adapter.updateConfig(new MockGatewayConfigDto(true, 0));
 
-        GatewayAuthResult result = adapter.authorizeSession(102L, "00:11:22:33:44:55", "192.168.1.50", 120);
+        GatewayAuthResult result = adapter.authorizeSession(UUID.fromString("00000000-0000-0000-0000-000000000102"), "00:11:22:33:44:55", "192.168.1.50", 120);
 
         assertFalse(result.isSuccess());
         assertTrue(result.isSimulated());
@@ -52,7 +54,7 @@ class MockGatewayAdapterTest {
 
     @Test
     void testRevokeSessionSuccess() {
-        GatewayRevokeResult result = adapter.revokeSession(101L, "00:11:22:33:44:55", "192.168.1.50", "MOCK-REF-123");
+        GatewayRevokeResult result = adapter.revokeSession(UUID.fromString("00000000-0000-0000-0000-000000000101"), "00:11:22:33:44:55", "192.168.1.50", "MOCK-REF-123");
 
         assertTrue(result.isSuccess());
         assertTrue(result.isSimulated());

@@ -59,7 +59,7 @@ class MeshApMonitorServiceTest {
     private static MeshApSnapshotDto live() {
         Instant now = Instant.now();
         return new MeshApSnapshotDto(null, null, "LIVE", "ok", now, now, SERIAL, "vAP-32X6V1", "V1.6.6_VN",
-                "vthomeap6", null, UUID.fromString("00000000-0000-0000-0000-000000000100"), 30, 0.5, List.of(), List.of(), null);
+                "vthomeap6", null, 100L, 30, 0.5, List.of(), List.of(), null);
     }
 
     private static MeshApException authFailed() {

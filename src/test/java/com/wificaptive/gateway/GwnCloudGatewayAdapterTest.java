@@ -1,5 +1,7 @@
 package com.wificaptive.gateway;
 
+import java.util.UUID;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wificaptive.gateway.adapter.GwnCloudGatewayAdapter;
 import com.wificaptive.gateway.dto.GatewayAuthResult;
@@ -33,7 +35,7 @@ class GwnCloudGatewayAdapterTest {
         ReflectionTestUtils.setField(adapter, "appId", "");
         ReflectionTestUtils.setField(adapter, "appSecret", "");
 
-        GatewayAuthResult result = adapter.authorizeSession(101L, "24:0B:2B:B4:48:0C", "192.168.80.50", 120);
+        GatewayAuthResult result = adapter.authorizeSession(UUID.fromString("00000000-0000-0000-0000-000000000101"), "24:0B:2B:B4:48:0C", "192.168.80.50", 120);
 
         assertTrue(result.isSuccess());
         assertTrue(result.isSimulated());
@@ -46,7 +48,7 @@ class GwnCloudGatewayAdapterTest {
         ReflectionTestUtils.setField(adapter, "appId", "");
         ReflectionTestUtils.setField(adapter, "appSecret", "");
 
-        GatewayRevokeResult result = adapter.revokeSession(101L, "24:0B:2B:B4:48:0C", "192.168.80.50", "GWN7002-STBY-12345678");
+        GatewayRevokeResult result = adapter.revokeSession(UUID.fromString("00000000-0000-0000-0000-000000000101"), "24:0B:2B:B4:48:0C", "192.168.80.50", "GWN7002-STBY-12345678");
 
         assertTrue(result.isSuccess());
         assertTrue(result.isSimulated());

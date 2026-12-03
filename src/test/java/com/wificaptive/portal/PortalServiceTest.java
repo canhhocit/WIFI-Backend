@@ -1,5 +1,7 @@
 package com.wificaptive.portal;
 
+import java.util.UUID;
+
 import com.wificaptive.audit.service.AuditService;
 import com.wificaptive.campaigns.service.CampaignService;
 import com.wificaptive.common.exception.BadRequestException;
@@ -107,7 +109,7 @@ class PortalServiceTest {
     @Test
     void testAuthenticateGuest_SuccessFlow() {
         WifiLocation location = new WifiLocation();
-        location.setId(1L);
+        location.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         location.setName("Downtown Coffee");
         location.setSlug("downtown-coffee");
         location.setActive(true);
@@ -121,7 +123,7 @@ class PortalServiceTest {
         when(sessionRepository.findActiveSessionsByMac(anyString(), any())).thenReturn(Collections.emptyList());
 
         GuestSession pendingSession = new GuestSession();
-        pendingSession.setId(501L);
+        pendingSession.setId(UUID.fromString("00000000-0000-0000-0000-000000000501"));
         pendingSession.setSessionToken("sess_token_123");
         pendingSession.setLocation(location);
         pendingSession.setStatus(SessionStatus.PENDING);
@@ -129,7 +131,7 @@ class PortalServiceTest {
         when(sessionRepository.save(any(GuestSession.class))).thenReturn(pendingSession);
 
         GatewayAuthResult authResult = GatewayAuthResult.success("MOCK-GW-AUTH-TEST", true, "Authorized", 10);
-        when(gatewayAdapter.authorizeSession(eq(501L), anyString(), anyString(), eq(90)))
+        when(gatewayAdapter.authorizeSession(eq(UUID.fromString("00000000-0000-0000-0000-000000000501")), anyString(), anyString(), eq(90)))
                 .thenReturn(authResult);
 
         GuestLoginRequest loginRequest = new GuestLoginRequest();
@@ -162,7 +164,7 @@ class PortalServiceTest {
     @Test
     void testAuthenticateGuest_GatewayFailureFlow() {
         WifiLocation location = new WifiLocation();
-        location.setId(1L);
+        location.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         location.setSlug("downtown-coffee");
         location.setActive(true);
         location.setSessionDurationMinutes(60);
@@ -173,7 +175,7 @@ class PortalServiceTest {
         when(deviceService.registerOrUpdateDevice(anyString(), anyString(), any())).thenReturn(device);
 
         GuestSession pendingSession = new GuestSession();
-        pendingSession.setId(502L);
+        pendingSession.setId(UUID.fromString("00000000-0000-0000-0000-000000000502"));
         pendingSession.setSessionToken("sess_token_failed");
         pendingSession.setLocation(location);
         pendingSession.setStatus(SessionStatus.PENDING);
@@ -181,7 +183,7 @@ class PortalServiceTest {
         when(sessionRepository.save(any(GuestSession.class))).thenReturn(pendingSession);
 
         GatewayAuthResult authFail = GatewayAuthResult.failure("OPNsense connection timed out", 504, true, 25);
-        when(gatewayAdapter.authorizeSession(eq(502L), anyString(), anyString(), anyInt()))
+        when(gatewayAdapter.authorizeSession(eq(UUID.fromString("00000000-0000-0000-0000-000000000502")), anyString(), anyString(), anyInt()))
                 .thenReturn(authFail);
 
         GuestLoginRequest loginRequest = new GuestLoginRequest();
@@ -202,7 +204,7 @@ class PortalServiceTest {
     @Test
     void testAuthenticateGuest_BlacklistedDeviceRejected() {
         WifiLocation location = new WifiLocation();
-        location.setId(1L);
+        location.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         location.setSlug("downtown-coffee");
         location.setActive(true);
 
@@ -226,7 +228,7 @@ class PortalServiceTest {
     @Test
     void testAuthenticateGuest_ReconnectingSameDevice_DoesNotSelfBlock() {
         WifiLocation location = new WifiLocation();
-        location.setId(1L);
+        location.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         location.setName("Nhà văn hóa Cát Bà");
         location.setSlug("nvh-cat-ba");
         location.setActive(true);
@@ -239,11 +241,11 @@ class PortalServiceTest {
 
         when(sessionRepository.save(any(GuestSession.class))).thenAnswer(invocation -> {
             GuestSession s = invocation.getArgument(0);
-            s.setId(999L);
+            s.setId(UUID.fromString("00000000-0000-0000-0000-000000000999"));
             return s;
         });
 
-        when(gatewayAdapter.authorizeSession(anyLong(), anyString(), anyString(), anyInt()))
+        when(gatewayAdapter.authorizeSession(org.mockito.ArgumentMatchers.any(), anyString(), anyString(), anyInt()))
                 .thenReturn(com.wificaptive.gateway.dto.GatewayAuthResult.success("GWN-REF-1", true, "OK", 50));
 
         GuestLoginRequest loginRequest = new GuestLoginRequest();
@@ -259,7 +261,7 @@ class PortalServiceTest {
     @Test
     void testPortalInitDoesNotQuerySessionCapacity() {
         WifiLocation location = new WifiLocation();
-        location.setId(1L);
+        location.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         location.setName("Nhà văn hóa Cát Bà");
         location.setSlug("nvh-cat-ba");
         location.setActive(true);

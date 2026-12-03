@@ -1,5 +1,7 @@
 package com.wificaptive.portal.template.service;
 
+import java.util.UUID;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wificaptive.portal.template.dto.PortalTemplateDto;
 import com.wificaptive.portal.template.entity.PortalTemplate;
@@ -39,7 +41,7 @@ class PortalTemplateServiceTest {
         storedVersions = new ArrayList<>();
 
         storedTemplate = new PortalTemplate();
-        storedTemplate.setId(1L);
+        storedTemplate.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         storedTemplate.setName("Giao diện chuẩn");
         storedTemplate.setTemplateType("CULTURAL");
         storedTemplate.setThemeColor("#ee0033");
@@ -49,12 +51,12 @@ class PortalTemplateServiceTest {
         storedTemplate.setButtonText("Kết nối ngay");
         storedTemplate.setActive(true);
 
-        when(templateRepository.findById(1L)).thenAnswer(inv -> Optional.of(storedTemplate));
+        when(templateRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000001"))).thenAnswer(inv -> Optional.of(storedTemplate));
         when(templateRepository.saveAndFlush(any(PortalTemplate.class))).thenAnswer(inv -> {
             storedTemplate = inv.getArgument(0);
             return storedTemplate;
         });
-        when(versionRepository.findMaxVersionNumber(1L)).thenAnswer(inv ->
+        when(versionRepository.findMaxVersionNumber(UUID.fromString("00000000-0000-0000-0000-000000000001"))).thenAnswer(inv ->
                 storedVersions.stream().mapToInt(PortalTemplateVersion::getVersionNumber).max().orElse(0));
         when(versionRepository.save(any(PortalTemplateVersion.class))).thenAnswer(inv -> {
             PortalTemplateVersion v = inv.getArgument(0);
@@ -87,7 +89,7 @@ class PortalTemplateServiceTest {
         assertThat(storedVersions.get(1).getVersionNumber()).isEqualTo(2);
 
         // Khôi phục về v1 (bản gốc ban đầu: #ee0033, backgroundImageUrl rỗng)
-        PortalTemplateDto restored = service.rollbackToVersion(1L, 1);
+        PortalTemplateDto restored = service.rollbackToVersion(UUID.fromString("00000000-0000-0000-0000-000000000001"), 1);
 
         assertThat(restored.getThemeColor()).isEqualTo("#ee0033");
         assertThat(restored.getBackgroundColor()).isEqualTo("#14141e");

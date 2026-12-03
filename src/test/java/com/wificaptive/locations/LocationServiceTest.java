@@ -1,5 +1,7 @@
 package com.wificaptive.locations;
 
+import java.util.UUID;
+
 import com.wificaptive.audit.service.AuditService;
 import com.wificaptive.common.exception.BadRequestException;
 import com.wificaptive.locations.dto.CreateLocationRequest;
@@ -51,7 +53,7 @@ class LocationServiceTest {
         when(locationRepository.existsBySlugAndDeletedFalse("subway-terminal")).thenReturn(false);
 
         WifiLocation saved = new WifiLocation();
-        saved.setId(10L);
+        saved.setId(UUID.fromString("00000000-0000-0000-0000-000000000010"));
         saved.setSlug("subway-terminal");
         saved.setName("Subway Station Terminal");
         saved.setSessionDurationMinutes(90);
@@ -86,13 +88,13 @@ class LocationServiceTest {
     @Test
     void testUpdateLocation_Success() {
         WifiLocation existing = new WifiLocation();
-        existing.setId(5L);
+        existing.setId(UUID.fromString("00000000-0000-0000-0000-000000000005"));
         existing.setSlug("downtown-hub");
         existing.setName("Old Name");
         existing.setSessionDurationMinutes(60);
         existing.setTermsAndConditions("Terms");
 
-        when(locationRepository.findById(5L)).thenReturn(Optional.of(existing));
+        when(locationRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000005"))).thenReturn(Optional.of(existing));
         when(locationRepository.save(any(WifiLocation.class))).thenAnswer(i -> i.getArgument(0));
 
         UpdateLocationRequest update = new UpdateLocationRequest();
@@ -101,7 +103,7 @@ class LocationServiceTest {
         update.setTermsAndConditions("Updated terms");
         update.setActive(true);
 
-        LocationDto result = locationService.updateLocation(5L, update, "admin");
+        LocationDto result = locationService.updateLocation(UUID.fromString("00000000-0000-0000-0000-000000000005"), update, "admin");
 
         assertEquals("New Central Hub", result.getName());
         assertEquals(120, result.getSessionDurationMinutes());
@@ -111,16 +113,16 @@ class LocationServiceTest {
     @Test
     void testDeleteLocation_SoftDeletesAndFreesSlug() {
         WifiLocation loc = new WifiLocation();
-        loc.setId(2L);
+        loc.setId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
         loc.setSlug("hp-nq-nvh02");
         loc.setLocationCode("LOC-HP-NQ-002");
         loc.setName("Nhà văn hóa Khu dân cư Máy Tơ");
         loc.setActive(true);
 
-        when(locationRepository.findById(2L)).thenReturn(Optional.of(loc));
+        when(locationRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000002"))).thenReturn(Optional.of(loc));
         when(locationRepository.save(any(WifiLocation.class))).thenAnswer(i -> i.getArgument(0));
 
-        locationService.deleteLocation(2L, "admin");
+        locationService.deleteLocation(UUID.fromString("00000000-0000-0000-0000-000000000002"), "admin");
 
         assertTrue(loc.isDeleted());
         assertNotNull(loc.getDeletedAt());

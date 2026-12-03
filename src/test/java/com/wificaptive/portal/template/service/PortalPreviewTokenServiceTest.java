@@ -1,5 +1,7 @@
 package com.wificaptive.portal.template.service;
 
+import java.util.UUID;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wificaptive.campaigns.dto.CampaignDto;
 import com.wificaptive.locations.dto.LocationDto;
@@ -21,7 +23,7 @@ class PortalPreviewTokenServiceTest {
     @Test
     void previewLinkRoundTripsSanitizedDataAndExpiry() {
         LocationDto location = new LocationDto();
-        location.setId(15L);
+        location.setId(UUID.fromString("00000000-0000-0000-0000-000000000015"));
         location.setSlug("nha-van-hoa");
         location.setName("Nhà văn hóa");
         location.setContactName("Người phụ trách");
@@ -34,14 +36,14 @@ class PortalPreviewTokenServiceTest {
         CampaignDto campaign = new CampaignDto();
         campaign.setTitle("Chiến dịch xem trước");
         campaign.setCreatedBy("admin-internal");
-        campaign.setTargetLocationId(15L);
+        campaign.setTargetLocationId(UUID.fromString("00000000-0000-0000-0000-000000000015"));
 
         SurveyDto survey = new SurveyDto();
         survey.setCurrentResponsesCount(42);
         survey.setMaxResponsesQuota(100);
 
         PortalTemplateDto template = new PortalTemplateDto();
-        template.setId(9L);
+        template.setId(UUID.fromString("00000000-0000-0000-0000-000000000009"));
         template.setActive(true);
 
         PortalInitResponse preview = new PortalInitResponse();
