@@ -1,4 +1,5 @@
 package com.wificaptive.authentication.service;
+import java.util.UUID;
 
 import com.wificaptive.audit.entity.AuditAction;
 import com.wificaptive.audit.service.AuditService;
@@ -49,7 +50,7 @@ public class AdminUserService {
     }
 
     @Transactional(readOnly = true)
-    public AdminUserDto getUserById(Long id) {
+    public AdminUserDto getUserById(UUID id) {
         AdminUser user = adminUserRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("AdminUser", "id", id));
         return enrichDto(user);
@@ -90,7 +91,7 @@ public class AdminUserService {
     }
 
     @Transactional
-    public AdminUserDto updateUser(Long id, UpdateAdminUserRequest request, String currentUsername) {
+    public AdminUserDto updateUser(UUID id, UpdateAdminUserRequest request, String currentUsername) {
         AdminUser user = adminUserRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("AdminUser", "id", id));
 
@@ -129,7 +130,7 @@ public class AdminUserService {
     }
 
     @Transactional
-    public AdminUserDto toggleUserStatus(Long id, String currentUsername) {
+    public AdminUserDto toggleUserStatus(UUID id, String currentUsername) {
         AdminUser user = adminUserRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("AdminUser", "id", id));
 
@@ -149,7 +150,7 @@ public class AdminUserService {
     }
 
     @Transactional
-    public AdminUserDto unlockUser(Long id, String currentUsername) {
+    public AdminUserDto unlockUser(UUID id, String currentUsername) {
         AdminUser user = adminUserRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("AdminUser", "id", id));
 
@@ -170,7 +171,7 @@ public class AdminUserService {
     }
 
     @Transactional
-    public void deleteUser(Long id, String currentUsername) {
+    public void deleteUser(UUID id, String currentUsername) {
         AdminUser user = adminUserRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("AdminUser", "id", id));
 

@@ -1,4 +1,5 @@
 package com.wificaptive.network.controller;
+import java.util.UUID;
 
 import com.wificaptive.common.dto.ApiResponse;
 import com.wificaptive.common.dto.PageResponse;
@@ -52,7 +53,7 @@ public class MacBlacklistController {
 
     @PutMapping("/{id}/unblock")
     @PreAuthorize("@rbac.hasPermission('INCIDENTS', 'DELETE') or @rbac.hasPermission('INCIDENTS', 'EDIT')")
-    public ResponseEntity<ApiResponse<MacBlacklistDto>> unblock(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<MacBlacklistDto>> unblock( UUID id) {
         return ResponseEntity.ok(ApiResponse.ok(blacklistService.unblock(id)));
     }
 }

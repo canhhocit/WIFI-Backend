@@ -1,6 +1,7 @@
 package com.wificaptive.gateway.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -8,11 +9,12 @@ import java.time.Instant;
 public class GatewayTransaction {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "session_id")
-    private Long sessionId;
+    private UUID sessionId;
 
     @Column(name = "operation", nullable = false, length = 20)
     private String operation; // AUTHORIZE, REVOKE, STATUS_CHECK
@@ -49,7 +51,7 @@ public class GatewayTransaction {
     public GatewayTransaction() {
     }
 
-    public GatewayTransaction(Long sessionId, String operation, String adapterType, boolean simulated, boolean success, Integer statusCode, String errorMessage, String rawResponse, Long executionTimeMs) {
+    public GatewayTransaction(UUID sessionId, String operation, String adapterType, boolean simulated, boolean success, Integer statusCode, String errorMessage, String rawResponse, Long executionTimeMs) {
         this.sessionId = sessionId;
         this.operation = operation;
         this.adapterType = adapterType;
@@ -62,19 +64,19 @@ public class GatewayTransaction {
         this.createdAt = Instant.now();
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 
-    public Long getSessionId() {
+    public UUID getSessionId() {
         return sessionId;
     }
 
-    public void setSessionId(Long sessionId) {
+    public void setSessionId(UUID sessionId) {
         this.sessionId = sessionId;
     }
 

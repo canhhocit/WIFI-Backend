@@ -1,11 +1,12 @@
 package com.wificaptive.incidents.dto;
+import java.util.UUID;
 
 import com.wificaptive.incidents.entity.IncidentUpdate;
 import java.time.Instant;
 
 public class IncidentUpdateDto {
-    private Long id;
-    private Long ticketId;
+    private UUID id;
+    private UUID ticketId;
     private String updatedBy;
     private String action;
     private String note;
@@ -23,10 +24,10 @@ public class IncidentUpdateDto {
         return dto;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public Long getTicketId() { return ticketId; }
-    public void setTicketId(Long ticketId) { this.ticketId = ticketId; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
+    public UUID getTicketId() { return ticketId; }
+    public void setTicketId(UUID ticketId) { this.ticketId = ticketId; }
     public String getUpdatedBy() { return updatedBy; }
     public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
     public String getAction() { return action; }

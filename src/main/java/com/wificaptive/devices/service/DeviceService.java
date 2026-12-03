@@ -1,4 +1,5 @@
 package com.wificaptive.devices.service;
+import java.util.UUID;
 
 import com.wificaptive.audit.entity.AuditAction;
 import com.wificaptive.audit.service.AuditService;
@@ -51,19 +52,14 @@ public class DeviceService {
     private static final com.fasterxml.jackson.databind.ObjectMapper DETAIL_MAPPER =
             new com.fasterxml.jackson.databind.ObjectMapper();
 
-    private static final int MAX_ACTIVE_DEVICE_CACHE = 20_000;
+    private static final int MAX_ACTIVE_DEVICE_CACHE = 60_000;
     private static final long ACTIVE_DEVICE_CACHE_TTL_SECONDS = 300L;
 
     private record CachedDeviceEntry(Device device, Instant persistedAt) {}
 
-    // Bounded LRU cache to prevent repetitive DB queries and heap exhaustion from randomized client MACs
-    private final Map<String, CachedDeviceEntry> activeDeviceCache = java.util.Collections.synchronizedMap(
-            new LinkedHashMap<>(1024, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<String, CachedDeviceEntry> eldest) {
-                    return size() > MAX_ACTIVE_DEVICE_CACHE;
-                }
-            });
+    // Lock-free concurrent cache with bounded pruning prevents global lock contention & Heap exhaustion at 60k CCU
+    private final java.util.concurrent.ConcurrentHashMap<String, CachedDeviceEntry> activeDeviceCache =
+            new java.util.concurrent.ConcurrentHashMap<>(4096);
 
     public DeviceService(DeviceRepository deviceRepository, AuditService auditService) {
         this(deviceRepository, auditService, null);
@@ -79,11 +75,10 @@ public class DeviceService {
         this.guestSessionService = guestSessionService;
     }
 
-    @Transactional
     public Device registerOrUpdateDevice(String macAddress, String ipAddress, String userAgent) {
         String normalizedMac = (macAddress != null) ? macAddress.trim().toLowerCase() : "00:00:00:00:00:00";
 
-        // Bounded fast-path cache (LRU max 20,000 entries, 300s TTL) eliminates repetitive DB updates and prevents Heap leak
+        // Lock-free fast-path cache check BEFORE opening any DB transaction or borrowing a Hikari connection
         CachedDeviceEntry cached = activeDeviceCache.get(normalizedMac);
         Instant now = Instant.now();
         if (cached != null && cached.persistedAt().plusSeconds(ACTIVE_DEVICE_CACHE_TTL_SECONDS).isAfter(now)) {
@@ -95,7 +90,7 @@ public class DeviceService {
         Device device;
         if (existingOpt.isPresent()) {
             device = existingOpt.get();
-            device.setLastSeenAt(Instant.now());
+            device.setLastSeenAt(now);
             if (StringUtils.hasText(ipAddress)) {
                 device.setIpAddress(ipAddress);
             }
@@ -114,7 +109,20 @@ public class DeviceService {
         }
 
         Device saved = deviceRepository.save(device);
-        activeDeviceCache.put(normalizedMac, new CachedDeviceEntry(saved, Instant.now()));
+        if (activeDeviceCache.size() >= MAX_ACTIVE_DEVICE_CACHE) {
+            Instant cutoff = now.minusSeconds(ACTIVE_DEVICE_CACHE_TTL_SECONDS);
+            activeDeviceCache.entrySet().removeIf(e -> e.getValue().persistedAt().isBefore(cutoff));
+            if (activeDeviceCache.size() >= MAX_ACTIVE_DEVICE_CACHE) {
+                int removed = 0;
+                for (String key : activeDeviceCache.keySet()) {
+                    activeDeviceCache.remove(key);
+                    if (++removed >= MAX_ACTIVE_DEVICE_CACHE / 10) {
+                        break;
+                    }
+                }
+            }
+        }
+        activeDeviceCache.put(normalizedMac, new CachedDeviceEntry(saved, now));
         return saved;
     }
 
@@ -169,7 +177,7 @@ public class DeviceService {
      * (đều gắn theo MAC). Đây là nguồn "xem chi tiết" thật, không phụ thuộc Grandstream.
      */
     @Transactional(readOnly = true)
-    public Map<String, Object> getDeviceDetail(Long id) {
+    public Map<String, Object> getDeviceDetail(UUID id) {
         Device device = deviceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Device", "id", id));
         DeviceDto dto = DeviceDto.from(device);
@@ -197,8 +205,8 @@ public class DeviceService {
         }
         List<Map<String, Object>> surveys = new ArrayList<>();
         if (surveyResponseRepository != null && device.getMacAddress() != null) {
-            java.util.Map<Long, java.util.List<com.wificaptive.surveys.entity.SurveyQuestion>> qCache = new HashMap<>();
-            java.util.Map<Long, String> titleCache = new HashMap<>();
+            java.util.Map<UUID, java.util.List<com.wificaptive.surveys.entity.SurveyQuestion>> qCache = new HashMap<>();
+            java.util.Map<UUID, String> titleCache = new HashMap<>();
             for (SurveyResponse r : surveyResponseRepository.findByClientMacIgnoreCaseOrderBySubmittedAtDesc(device.getMacAddress())) {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("surveyId", r.getSurveyId());
@@ -215,7 +223,7 @@ public class DeviceService {
         return out;
     }
 
-    private String resolveSurveyTitle(Long surveyId, java.util.Map<Long, String> cache) {
+    private String resolveSurveyTitle(UUID surveyId, java.util.Map<UUID, String> cache) {
         if (surveyId == null || surveyRepository == null) return null;
         return cache.computeIfAbsent(surveyId, id ->
                 surveyRepository.findById(id).map(com.wificaptive.surveys.entity.Survey::getTitle).orElse("Khảo sát #" + id));
@@ -223,7 +231,7 @@ public class DeviceService {
 
     /** Dịch answersJson (questionId -> giá trị) thành danh sách {question, answer} đọc được theo thứ tự câu hỏi. */
     private List<Map<String, Object>> resolveSurveyAnswers(
-            SurveyResponse r, java.util.Map<Long, java.util.List<com.wificaptive.surveys.entity.SurveyQuestion>> qCache) {
+            SurveyResponse r, java.util.Map<UUID, java.util.List<com.wificaptive.surveys.entity.SurveyQuestion>> qCache) {
         List<Map<String, Object>> out = new ArrayList<>();
         if (r.getSurveyId() == null || surveyQuestionRepository == null) return out;
         Map<String, Object> ans;
@@ -258,7 +266,7 @@ public class DeviceService {
     }
 
     @Transactional
-    public DeviceDto toggleBlockDevice(Long id, boolean blocked, String actorUsername) {
+    public DeviceDto toggleBlockDevice(UUID id, boolean blocked, String actorUsername) {
         Device device = deviceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Device", "id", id));
         device.setBlocked(blocked);

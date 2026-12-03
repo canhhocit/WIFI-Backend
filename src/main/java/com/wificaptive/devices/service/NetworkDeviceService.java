@@ -1,4 +1,5 @@
 package com.wificaptive.devices.service;
+import java.util.UUID;
 
 import com.wificaptive.audit.entity.AuditAction;
 import com.wificaptive.audit.service.AuditService;
@@ -73,12 +74,12 @@ public class NetworkDeviceService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<NetworkDeviceDto> getDevices(String type, String status, Long adminUnitId, Pageable pageable) {
-        java.util.Set<Long> effectiveUnitIds = null;
-        java.util.Set<Long> userScopedIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedUnitIds() : null;
+    public PageResponse<NetworkDeviceDto> getDevices(String type, String status, UUID adminUnitId, Pageable pageable) {
+        java.util.Set<UUID> effectiveUnitIds = null;
+        java.util.Set<UUID> userScopedIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedUnitIds() : null;
 
         if (adminUnitId != null) {
-            java.util.Set<Long> requestedIds = adminScopeService != null
+            java.util.Set<UUID> requestedIds = adminScopeService != null
                     ? adminScopeService.expandUnitAndDescendantIds(adminUnitId)
                     : java.util.Set.of(adminUnitId);
             if (userScopedIds != null) {
@@ -125,7 +126,7 @@ public class NetworkDeviceService {
     }
 
     @Transactional(readOnly = true)
-    public List<NetworkDeviceDto> getDevicesByLocation(Long locationId) {
+    public List<NetworkDeviceDto> getDevicesByLocation(UUID locationId) {
         return deviceRepository.findByLocationId(locationId).stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());
@@ -139,7 +140,7 @@ public class NetworkDeviceService {
     }
 
     @Transactional(readOnly = true)
-    public NetworkDeviceDto getDeviceById(Long id) {
+    public NetworkDeviceDto getDeviceById(UUID id) {
         NetworkDevice dev = deviceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("NetworkDevice", "id", id));
         return toDto(dev);
@@ -189,7 +190,7 @@ public class NetworkDeviceService {
         return toDto(saved);
     }
 
-    public NetworkDeviceDto updateDevice(Long id, com.wificaptive.devices.dto.NetworkDeviceUpsertRequest req, String actorUsername) {
+    public NetworkDeviceDto updateDevice(UUID id, com.wificaptive.devices.dto.NetworkDeviceUpsertRequest req, String actorUsername) {
         NetworkDevice dev = deviceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("NetworkDevice", "id", id));
 
@@ -243,7 +244,7 @@ public class NetworkDeviceService {
         return toDto(saved);
     }
 
-    public NetworkDeviceDto assignDeviceToLocation(Long id, com.wificaptive.devices.dto.AssignDeviceLocationRequest req, String actorUsername) {
+    public NetworkDeviceDto assignDeviceToLocation(UUID id, com.wificaptive.devices.dto.AssignDeviceLocationRequest req, String actorUsername) {
         NetworkDevice dev = deviceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("NetworkDevice", "id", id));
 
@@ -310,7 +311,7 @@ public class NetworkDeviceService {
     }
 
     /** Trạng thái mesh AP đọc trực tiếp từ thiết bị (SSID, kênh, client, RSSI, uptime, RAM). */
-    public MeshApSnapshotDto getMeshSnapshot(Long id, boolean refresh) {
+    public MeshApSnapshotDto getMeshSnapshot(UUID id, boolean refresh) {
         NetworkDevice dev = deviceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("NetworkDevice", "id", id));
         if (!MeshApMonitorService.isMeshAp(dev)) {
@@ -335,7 +336,7 @@ public class NetworkDeviceService {
      * thích bản 1-GWN cũ). Nhờ vậy giao diện xem theo từng điểm, scale 1500 điểm không dồn hết 1 bảng.
      */
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
-    public Map<String, Object> getGwnPortStatus(Long locationId) {
+    public Map<String, Object> getGwnPortStatus(UUID locationId) {
         java.util.List<NetworkDevice> scope;
         if (locationId != null) {
             scope = deviceRepository.findByLocationId(locationId);
@@ -634,7 +635,7 @@ public class NetworkDeviceService {
         return new DeviceSyncSummaryDto(cloudDevices.size(), updatedCount, createdCount, resultList, msg, !gwnCloudGatewayAdapter.isLiveCredentialsConfigured());
     }
 
-    public NetworkDeviceDto rebootDevice(Long id, String actorUsername) {
+    public NetworkDeviceDto rebootDevice(UUID id, String actorUsername) {
         NetworkDevice dev = deviceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("NetworkDevice", "id", id));
 
@@ -662,7 +663,7 @@ public class NetworkDeviceService {
     }
 
     /** Client đang kết nối (từ GDMS) của router GWN tại điểm — để liệt kê + thống kê theo cổng/AP. */
-    public List<com.wificaptive.gateway.dto.GwnClientDto> getConnectedClientsByLocation(Long locationId) {
+    public List<com.wificaptive.gateway.dto.GwnClientDto> getConnectedClientsByLocation(UUID locationId) {
         if (locationId == null) return java.util.List.of();
         NetworkDevice router = deviceRepository.findByLocationId(locationId).stream()
                 .filter(d -> "ROUTER".equalsIgnoreCase(d.getDeviceType()))
@@ -671,7 +672,7 @@ public class NetworkDeviceService {
         return getConnectedClients(router.getId());
     }
 
-    public List<com.wificaptive.gateway.dto.GwnClientDto> getConnectedClients(Long deviceId) {
+    public List<com.wificaptive.gateway.dto.GwnClientDto> getConnectedClients(UUID deviceId) {
         final NetworkDevice dev = deviceId != null ? deviceRepository.findById(deviceId).orElse(null) : null;
         if (dev != null && MeshApMonitorService.isMeshAp(dev)) {
             // Mesh AP: Grandstream không thấy client của mesh -> đọc thẳng từ thiết bị
@@ -694,7 +695,7 @@ public class NetworkDeviceService {
         // enrich from active Captive Portal sessions + v1.0.0/client/info so admins still see live guests.
         if (guestSessionRepository != null && dev != null && dev.getLocationId() != null) {
             Instant now = Instant.now();
-            Long devLocationId = dev.getLocationId();
+            UUID devLocationId = dev.getLocationId();
             List<com.wificaptive.sessions.entity.GuestSession> activeSessions =
                     guestSessionRepository.findActiveByLocationIdAndStatus(
                             devLocationId,
@@ -753,7 +754,7 @@ public class NetworkDeviceService {
         return cloudClients;
     }
 
-    public com.wificaptive.gateway.dto.GwnUpgradeResult upgradeFirmware(List<Long> deviceIds, String targetFirmware, String actor) {
+    public com.wificaptive.gateway.dto.GwnUpgradeResult upgradeFirmware(List<UUID> deviceIds, String targetFirmware, String actor) {
         List<String> macs = deviceRepository.findAllById(deviceIds).stream()
                 .map(NetworkDevice::getMacAddress)
                 .toList();

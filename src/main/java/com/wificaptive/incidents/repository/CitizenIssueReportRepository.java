@@ -1,4 +1,5 @@
 package com.wificaptive.incidents.repository;
+import java.util.UUID;
 
 import com.wificaptive.incidents.entity.CitizenIssueReport;
 import org.springframework.data.domain.Page;
@@ -10,13 +11,13 @@ import java.time.Instant;
 import java.util.List;
 
 @Repository
-public interface CitizenIssueReportRepository extends JpaRepository<CitizenIssueReport, Long> {
+public interface CitizenIssueReportRepository extends JpaRepository<CitizenIssueReport, UUID> {
 
-    long countByLocationIdAndCreatedAtAfterAndIncidentTicketIdIsNull(Long locationId, Instant cutoff);
+    long countByLocationIdAndCreatedAtAfterAndIncidentTicketIdIsNull(UUID locationId, Instant cutoff);
 
-    List<CitizenIssueReport> findByLocationIdAndCreatedAtAfterAndIncidentTicketIdIsNullOrderByCreatedAtAsc(Long locationId, Instant cutoff);
+    List<CitizenIssueReport> findByLocationIdAndCreatedAtAfterAndIncidentTicketIdIsNullOrderByCreatedAtAsc(UUID locationId, Instant cutoff);
 
-    Page<CitizenIssueReport> findByLocationIdOrderByCreatedAtDesc(Long locationId, Pageable pageable);
+    Page<CitizenIssueReport> findByLocationIdOrderByCreatedAtDesc(UUID locationId, Pageable pageable);
 
     Page<CitizenIssueReport> findByStatusOrderByCreatedAtDesc(String status, Pageable pageable);
 

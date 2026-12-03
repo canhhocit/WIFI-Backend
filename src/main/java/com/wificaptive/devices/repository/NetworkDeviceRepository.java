@@ -1,4 +1,5 @@
 package com.wificaptive.devices.repository;
+import java.util.UUID;
 
 import com.wificaptive.devices.entity.NetworkDevice;
 import org.springframework.data.domain.Page;
@@ -13,7 +14,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface NetworkDeviceRepository extends JpaRepository<NetworkDevice, Long> {
+public interface NetworkDeviceRepository extends JpaRepository<NetworkDevice, UUID> {
 
     Optional<NetworkDevice> findByMacAddress(String macAddress);
 
@@ -27,23 +28,23 @@ public interface NetworkDeviceRepository extends JpaRepository<NetworkDevice, Lo
     boolean existsBySerialNumber(String serialNumber);
 
     @Query("SELECT d FROM NetworkDevice d WHERE d.location.id = :locationId")
-    List<NetworkDevice> findByLocationId(@Param("locationId") Long locationId);
+    List<NetworkDevice> findByLocationId(@Param("locationId") UUID locationId);
 
     @Query("SELECT d FROM NetworkDevice d WHERE d.location.id IN :locationIds")
-    List<NetworkDevice> findByLocationIdIn(@Param("locationIds") Collection<Long> locationIds);
+    List<NetworkDevice> findByLocationIdIn(@Param("locationIds") Collection<UUID> locationIds);
 
     long countByDeviceTypeIgnoreCaseAndStatusIgnoreCase(String deviceType, String status);
 
     long countByDeviceTypeIgnoreCase(String deviceType);
 
     @Query("SELECT DISTINCT d.location.id FROM NetworkDevice d WHERE UPPER(d.deviceType) = 'ROUTER' AND UPPER(d.status) = 'ONLINE' AND d.location.id IS NOT NULL")
-    java.util.Set<Long> findOnlineRouterLocationIds();
+    java.util.Set<UUID> findOnlineRouterLocationIds();
 
     @Query("SELECT DISTINCT d.location.id FROM NetworkDevice d WHERE UPPER(d.deviceType) = 'ROUTER' AND d.location.id IS NOT NULL")
-    java.util.Set<Long> findRouterLocationIds();
+    java.util.Set<UUID> findRouterLocationIds();
 
     @Query("SELECT DISTINCT d.location.id FROM NetworkDevice d WHERE d.location.id IS NOT NULL AND UPPER(d.status) = 'ONLINE' AND UPPER(d.deviceType) IN ('ROUTER', 'ACCESS_POINT', 'AP')")
-    java.util.Set<Long> findOnlineDeviceLocationIds();
+    java.util.Set<UUID> findOnlineDeviceLocationIds();
 
     @Query("SELECT d FROM NetworkDevice d WHERE UPPER(d.deviceType) IN ('ACCESS_POINT', 'AP')")
     List<NetworkDevice> findAccessPoints();
@@ -55,11 +56,11 @@ public interface NetworkDeviceRepository extends JpaRepository<NetworkDevice, Lo
     Page<NetworkDevice> findRouters(Pageable pageable);
 
     @Query("SELECT d FROM NetworkDevice d WHERE d.location.id = :locationId AND UPPER(d.deviceType) = UPPER(:deviceType)")
-    List<NetworkDevice> findByLocationIdAndDeviceType(@Param("locationId") Long locationId, @Param("deviceType") String deviceType);
+    List<NetworkDevice> findByLocationIdAndDeviceType(@Param("locationId") UUID locationId, @Param("deviceType") String deviceType);
 
     List<NetworkDevice> findByLocationIsNullOrderByUpdatedAtDesc();
 
-    Page<NetworkDevice> findByLocationId(Long locationId, Pageable pageable);
+    Page<NetworkDevice> findByLocationId(UUID locationId, Pageable pageable);
 
     Page<NetworkDevice> findByLocationIsNull(Pageable pageable);
 
@@ -68,16 +69,16 @@ public interface NetworkDeviceRepository extends JpaRepository<NetworkDevice, Lo
     Page<NetworkDevice> findByDeviceType(String deviceType, Pageable pageable);
 
     @Query("SELECT d FROM NetworkDevice d WHERE d.location.adminUnit.id = :adminUnitId")
-    Page<NetworkDevice> findByLocationAdminUnitId(@Param("adminUnitId") Long adminUnitId, Pageable pageable);
+    Page<NetworkDevice> findByLocationAdminUnitId(@Param("adminUnitId") UUID adminUnitId, Pageable pageable);
 
     @Query("SELECT d FROM NetworkDevice d WHERE d.location.adminUnit.id IN :adminUnitIds")
-    Page<NetworkDevice> findByLocationAdminUnitIdIn(@Param("adminUnitIds") Collection<Long> adminUnitIds, Pageable pageable);
+    Page<NetworkDevice> findByLocationAdminUnitIdIn(@Param("adminUnitIds") Collection<UUID> adminUnitIds, Pageable pageable);
 
     @Query("SELECT d FROM NetworkDevice d WHERE d.deviceType = :deviceType AND d.location.adminUnit.id IN :adminUnitIds")
-    Page<NetworkDevice> findByDeviceTypeAndLocationAdminUnitIdIn(@Param("deviceType") String deviceType, @Param("adminUnitIds") Collection<Long> adminUnitIds, Pageable pageable);
+    Page<NetworkDevice> findByDeviceTypeAndLocationAdminUnitIdIn(@Param("deviceType") String deviceType, @Param("adminUnitIds") Collection<UUID> adminUnitIds, Pageable pageable);
 
     @Query("SELECT d FROM NetworkDevice d WHERE d.status = :status AND d.location.adminUnit.id IN :adminUnitIds")
-    Page<NetworkDevice> findByStatusAndLocationAdminUnitIdIn(@Param("status") String status, @Param("adminUnitIds") Collection<Long> adminUnitIds, Pageable pageable);
+    Page<NetworkDevice> findByStatusAndLocationAdminUnitIdIn(@Param("status") String status, @Param("adminUnitIds") Collection<UUID> adminUnitIds, Pageable pageable);
 
     @Query("SELECT d.macAddress FROM NetworkDevice d WHERE UPPER(d.deviceType) IN :types")
     List<String> findMacAddressesByDeviceTypeIn(@Param("types") List<String> types);

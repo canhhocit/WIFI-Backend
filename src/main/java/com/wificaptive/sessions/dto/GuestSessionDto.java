@@ -1,4 +1,5 @@
 package com.wificaptive.sessions.dto;
+import java.util.UUID;
 
 import com.wificaptive.sessions.entity.GuestSession;
 import com.wificaptive.sessions.entity.SessionStatus;
@@ -6,12 +7,12 @@ import com.wificaptive.sessions.entity.SessionStatus;
 import java.time.Instant;
 
 public class GuestSessionDto {
-    private Long id;
+    private UUID id;
     private String sessionToken;
-    private Long locationId;
+    private UUID locationId;
     private String locationName;
     private String locationSlug;
-    private Long deviceId;
+    private UUID deviceId;
     private String macAddress;
     private String ipAddress;
     private String guestName;
@@ -74,11 +75,11 @@ public class GuestSessionDto {
         return dto;
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 
@@ -90,11 +91,11 @@ public class GuestSessionDto {
         this.sessionToken = sessionToken;
     }
 
-    public Long getLocationId() {
+    public UUID getLocationId() {
         return locationId;
     }
 
-    public void setLocationId(Long locationId) {
+    public void setLocationId(UUID locationId) {
         this.locationId = locationId;
     }
 
@@ -114,11 +115,11 @@ public class GuestSessionDto {
         this.locationSlug = locationSlug;
     }
 
-    public Long getDeviceId() {
+    public UUID getDeviceId() {
         return deviceId;
     }
 
-    public void setDeviceId(Long deviceId) {
+    public void setDeviceId(UUID deviceId) {
         this.deviceId = deviceId;
     }
 

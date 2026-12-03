@@ -1,4 +1,5 @@
 package com.wificaptive.locations.dto;
+import java.util.UUID;
 
 import com.wificaptive.locations.entity.LocationGroup;
 import java.time.Instant;
@@ -6,13 +7,13 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 public class LocationGroupDto {
-    private Long id;
+    private UUID id;
     private String name;
     private String code;
     private String description;
     private String color;
     private int locationCount;
-    private List<Long> locationIds;
+    private List<UUID> locationIds;
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -34,11 +35,11 @@ public class LocationGroupDto {
         return dto;
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 
@@ -82,11 +83,11 @@ public class LocationGroupDto {
         this.locationCount = locationCount;
     }
 
-    public List<Long> getLocationIds() {
+    public List<UUID> getLocationIds() {
         return locationIds;
     }
 
-    public void setLocationIds(List<Long> locationIds) {
+    public void setLocationIds(List<UUID> locationIds) {
         this.locationIds = locationIds;
     }
 

@@ -1,4 +1,5 @@
 package com.wificaptive.devices.mesh;
+import java.util.UUID;
 
 import com.wificaptive.common.lock.DistributedLockService;
 import com.wificaptive.devices.entity.NetworkDevice;
@@ -56,13 +57,13 @@ public class MeshApMonitorService {
     private final String managedPassword;
     private final boolean rotateFactoryPassword;
 
-    private final Map<Long, MeshApSnapshotDto> snapshots = new ConcurrentHashMap<>();
+    private final Map<UUID, MeshApSnapshotDto> snapshots = new ConcurrentHashMap<>();
     /** Thời điểm nhận dữ liệu gần nhất từ agent thu thập tại chỗ (AP không đọc trực tiếp từ máy chủ). */
-    private final Map<Long, Instant> agentReceivedAt = new ConcurrentHashMap<>();
+    private final Map<UUID, Instant> agentReceivedAt = new ConcurrentHashMap<>();
     private final java.time.Duration agentStaleAfter;
 
     /** Trạng thái on/off mới nhất suy ra từ Grandstream GWN Cloud (chỉ on/off, không có telemetry). */
-    private final Map<Long, GwnStatus> gwnStatus = new ConcurrentHashMap<>();
+    private final Map<UUID, GwnStatus> gwnStatus = new ConcurrentHashMap<>();
     private record GwnStatus(boolean online, Instant at, String message) {}
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -94,7 +95,7 @@ public class MeshApMonitorService {
     }
 
     /** AP đang được agent tại chỗ báo cáo (dữ liệu còn mới). */
-    public boolean isAgentFed(Long deviceId) {
+    public boolean isAgentFed(UUID deviceId) {
         Instant at = agentReceivedAt.get(deviceId);
         return at != null && at.isAfter(Instant.now().minus(agentStaleAfter));
     }
@@ -116,7 +117,7 @@ public class MeshApMonitorService {
     /** Nguồn dữ liệu trạng thái của AP để giao diện hiển thị đúng (không coi số liệu tĩnh là trực tiếp). */
     public String monitoringSource(NetworkDevice d) {
         if (!isMeshAp(d)) return SOURCE_NOT_MONITORED;
-        Long id = d.getId();
+        UUID id = d.getId();
         GwnStatus g = id != null ? gwnStatus.get(id) : null;
         if (!enabled && (id == null || !agentReceivedAt.containsKey(id))) {
             // Máy chủ không đọc trực tiếp và không có agent -> dùng on/off từ GWN Cloud nếu có
@@ -131,7 +132,7 @@ public class MeshApMonitorService {
         return s.isLive() ? SOURCE_MESH_LIVE : "MESH_" + s.monitoringMode();
     }
 
-    public Optional<MeshApSnapshotDto> cachedSnapshot(Long deviceId) {
+    public Optional<MeshApSnapshotDto> cachedSnapshot(UUID deviceId) {
         return Optional.ofNullable(snapshots.get(deviceId));
     }
 
@@ -141,8 +142,8 @@ public class MeshApMonitorService {
      */
     public java.util.Set<String> getLiveConnectedClientMacs() {
         java.util.Set<String> macs = new java.util.HashSet<>();
-        for (Map.Entry<Long, MeshApSnapshotDto> entry : snapshots.entrySet()) {
-            Long devId = entry.getKey();
+        for (Map.Entry<UUID, MeshApSnapshotDto> entry : snapshots.entrySet()) {
+            UUID devId = entry.getKey();
             MeshApSnapshotDto snap = entry.getValue();
             if (snap == null || !snap.isLive()) {
                 continue;
@@ -189,7 +190,7 @@ public class MeshApMonitorService {
      * Kết nối mạng chạy ngoài transaction; chỉ phần ghi DB nằm trong transaction ngắn.
      */
     public MeshApSnapshotDto refresh(NetworkDevice device) {
-        Long id = device.getId();
+        UUID id = device.getId();
         String host = device.getIpAddress();
         MeshApSnapshotDto previous = snapshots.get(id);
         Instant lastSuccess = previous != null ? previous.lastSuccessAt() : null;
@@ -236,7 +237,7 @@ public class MeshApMonitorService {
         return snapshot;
     }
 
-    private void applyToDevice(Long id, MeshApSnapshotDto s, String credentialState, boolean rotated) {
+    private void applyToDevice(UUID id, MeshApSnapshotDto s, String credentialState, boolean rotated) {
         NetworkDevice dev = deviceRepository.findById(id).orElse(null);
         if (dev == null) return;
         String oldStatus = dev.getStatus();
@@ -281,7 +282,7 @@ public class MeshApMonitorService {
      * (dữ liệu giàu hơn), bỏ qua để agent quyết định.
      */
     public void ingestGwnStatus(NetworkDevice device, boolean online, String message) {
-        Long id = device.getId();
+        UUID id = device.getId();
         if (id == null || isAgentFed(id)) return;
         Instant now = Instant.now();
         GwnStatus prev = gwnStatus.get(id);
@@ -297,7 +298,7 @@ public class MeshApMonitorService {
         tx.executeWithoutResult(st -> applyGwnStatusToDevice(id, online, message));
     }
 
-    private void applyGwnStatusToDevice(Long id, boolean online, String message) {
+    private void applyGwnStatusToDevice(UUID id, boolean online, String message) {
         NetworkDevice dev = deviceRepository.findById(id).orElse(null);
         if (dev == null || isAgentFed(id)) return;
         String oldStatus = dev.getStatus();
@@ -413,7 +414,7 @@ public class MeshApMonitorService {
 
     /** Nhận ảnh chụp do agent gửi lên và cập nhật thiết bị như khi máy chủ tự đọc. */
     public MeshApSnapshotDto ingestFromAgent(NetworkDevice device, MeshApSnapshotDto snapshot) {
-        Long id = device.getId();
+        UUID id = device.getId();
         MeshApSnapshotDto previous = snapshots.get(id);
         MeshApSnapshotDto s = snapshot;
         if (!s.isLive() && s.lastSuccessAt() == null && previous != null && previous.lastSuccessAt() != null) {

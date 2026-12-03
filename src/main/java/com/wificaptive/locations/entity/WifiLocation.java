@@ -2,6 +2,7 @@ package com.wificaptive.locations.entity;
 
 import com.wificaptive.common.entity.BaseEntity;
 import jakarta.persistence.*;
+import java.util.UUID;
 
 @Entity
 @Table(name = "wifi_locations")
@@ -173,7 +174,7 @@ public class WifiLocation extends BaseEntity {
 
     public com.wificaptive.geography.entity.AdministrativeUnit getAdminUnit() { return adminUnit; }
     public void setAdminUnit(com.wificaptive.geography.entity.AdministrativeUnit adminUnit) { this.adminUnit = adminUnit; }
-    public Long getAdminUnitId() { return adminUnit != null ? adminUnit.getId() : null; }
+    public UUID getAdminUnitId() { return adminUnit != null ? adminUnit.getId() : null; }
 
     public String getLocationCode() { return locationCode; }
     public void setLocationCode(String locationCode) { this.locationCode = locationCode; }

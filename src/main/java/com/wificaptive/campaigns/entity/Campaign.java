@@ -1,6 +1,7 @@
 package com.wificaptive.campaigns.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -8,8 +9,9 @@ import java.time.Instant;
 public class Campaign {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(nullable = false)
     private String title;
@@ -79,8 +81,8 @@ public class Campaign {
     }
 
     // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }

@@ -1,6 +1,7 @@
 package com.wificaptive.archive.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -8,8 +9,9 @@ import java.time.Instant;
 public class LogArchiveBatch {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "archive_type", nullable = false, length = 40)
     private String archiveType;
@@ -59,8 +61,8 @@ public class LogArchiveBatch {
     @Column(name = "purged_at")
     private Instant purgedAt;
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
     public String getArchiveType() { return archiveType; }
     public void setArchiveType(String archiveType) { this.archiveType = archiveType; }

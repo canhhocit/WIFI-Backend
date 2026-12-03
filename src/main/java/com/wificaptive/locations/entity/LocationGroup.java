@@ -1,6 +1,7 @@
 package com.wificaptive.locations.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
@@ -10,8 +11,9 @@ import java.util.Set;
 public class LocationGroup {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(nullable = false, unique = true, length = 100)
     private String name;
@@ -50,11 +52,11 @@ public class LocationGroup {
         this.updatedAt = Instant.now();
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 

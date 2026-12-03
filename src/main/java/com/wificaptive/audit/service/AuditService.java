@@ -23,7 +23,8 @@ import java.util.concurrent.LinkedBlockingQueue;
 public class AuditService {
 
     private static final Logger log = LoggerFactory.getLogger(AuditService.class);
-    private static final int BATCH_SIZE = 200;
+    private static final int BATCH_SIZE = 500;
+    private static final int MAX_BATCHES_PER_TICK = 10;
 
     private final AuditEventRepository auditEventRepository;
     private final BlockingQueue<AuditEvent> auditQueue = new LinkedBlockingQueue<>(50000);
@@ -54,19 +55,18 @@ public class AuditService {
      */
     @Scheduled(fixedDelay = 1000)
     public void flushAuditQueue() {
-        if (auditQueue.isEmpty()) {
-            return;
-        }
-
-        List<AuditEvent> batch = new ArrayList<>(BATCH_SIZE);
-        auditQueue.drainTo(batch, BATCH_SIZE);
-
-        if (!batch.isEmpty()) {
+        for (int i = 0; i < MAX_BATCHES_PER_TICK && !auditQueue.isEmpty(); i++) {
+            List<AuditEvent> batch = new ArrayList<>(BATCH_SIZE);
+            auditQueue.drainTo(batch, BATCH_SIZE);
+            if (batch.isEmpty()) {
+                break;
+            }
             try {
                 auditEventRepository.saveAll(batch);
                 log.debug("[AuditService] Successfully flushed {} audit events in batch to database", batch.size());
             } catch (Exception ex) {
                 log.error("[AuditService] Error saving batch audit events: {}", ex.getMessage(), ex);
+                break;
             }
         }
     }

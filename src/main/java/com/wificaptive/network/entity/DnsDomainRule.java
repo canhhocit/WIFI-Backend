@@ -1,6 +1,7 @@
 package com.wificaptive.network.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -8,8 +9,9 @@ import java.time.Instant;
 public class DnsDomainRule {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "domain_name", nullable = false, unique = true, length = 255)
     private String domainName;
@@ -41,11 +43,11 @@ public class DnsDomainRule {
         this.createdAt = Instant.now();
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 

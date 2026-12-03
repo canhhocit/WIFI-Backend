@@ -1,4 +1,5 @@
 package com.wificaptive.locations.dto;
+import java.util.UUID;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -33,7 +34,7 @@ public class CreateLocationRequest {
     private String backgroundImageUrl;
     private String promoActionUrl;
 
-    private Long adminUnitId;
+    private UUID adminUnitId;
     private String locationCode;
     private Double latitude;
     private Double longitude;
@@ -112,8 +113,8 @@ public class CreateLocationRequest {
         this.active = active;
     }
 
-    public Long getAdminUnitId() { return adminUnitId; }
-    public void setAdminUnitId(Long adminUnitId) { this.adminUnitId = adminUnitId; }
+    public UUID getAdminUnitId() { return adminUnitId; }
+    public void setAdminUnitId(UUID adminUnitId) { this.adminUnitId = adminUnitId; }
 
     public String getLocationCode() { return locationCode; }
     public void setLocationCode(String locationCode) { this.locationCode = locationCode; }

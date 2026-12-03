@@ -1,6 +1,7 @@
 package com.wificaptive.surveys.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -8,14 +9,15 @@ import java.time.Instant;
 public class SurveyResponse {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "survey_id", nullable = false)
-    private Long surveyId;
+    private UUID surveyId;
 
     @Column(name = "location_id")
-    private Long locationId;
+    private UUID locationId;
 
     @Column(name = "client_mac", nullable = false, length = 50)
     private String clientMac;
@@ -28,14 +30,14 @@ public class SurveyResponse {
 
     public SurveyResponse() {}
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
-    public Long getSurveyId() { return surveyId; }
-    public void setSurveyId(Long surveyId) { this.surveyId = surveyId; }
+    public UUID getSurveyId() { return surveyId; }
+    public void setSurveyId(UUID surveyId) { this.surveyId = surveyId; }
 
-    public Long getLocationId() { return locationId; }
-    public void setLocationId(Long locationId) { this.locationId = locationId; }
+    public UUID getLocationId() { return locationId; }
+    public void setLocationId(UUID locationId) { this.locationId = locationId; }
 
     public String getClientMac() { return clientMac; }
     public void setClientMac(String clientMac) { this.clientMac = clientMac; }

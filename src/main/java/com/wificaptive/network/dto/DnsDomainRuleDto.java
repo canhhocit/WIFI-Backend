@@ -1,10 +1,11 @@
 package com.wificaptive.network.dto;
+import java.util.UUID;
 
 import com.wificaptive.network.entity.DnsDomainRule;
 import java.time.Instant;
 
 public class DnsDomainRuleDto {
-    private Long id;
+    private UUID id;
     private String domainName;
     private String ruleType;
     private String category;
@@ -27,11 +28,11 @@ public class DnsDomainRuleDto {
         return dto;
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 

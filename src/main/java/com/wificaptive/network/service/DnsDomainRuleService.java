@@ -1,4 +1,5 @@
 package com.wificaptive.network.service;
+import java.util.UUID;
 
 import com.wificaptive.audit.entity.AuditAction;
 import com.wificaptive.audit.service.AuditService;
@@ -88,7 +89,7 @@ public class DnsDomainRuleService {
     }
 
     @Transactional
-    public DnsDomainRuleDto toggleRule(Long id, String currentUsername) {
+    public DnsDomainRuleDto toggleRule(UUID id, String currentUsername) {
         DnsDomainRule rule = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("DnsDomainRule", "id", id));
 
@@ -108,7 +109,7 @@ public class DnsDomainRuleService {
     }
 
     @Transactional
-    public DnsDomainRuleDto updateRule(Long id, CreateDnsDomainRuleRequest request, String currentUsername) {
+    public DnsDomainRuleDto updateRule(UUID id, CreateDnsDomainRuleRequest request, String currentUsername) {
         DnsDomainRule rule = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("DnsDomainRule", "id", id));
 
@@ -140,7 +141,7 @@ public class DnsDomainRuleService {
     }
 
     @Transactional
-    public void deleteRule(Long id, String currentUsername) {
+    public void deleteRule(UUID id, String currentUsername) {
         DnsDomainRule rule = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("DnsDomainRule", "id", id));
 

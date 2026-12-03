@@ -2,6 +2,7 @@ package com.wificaptive.devices.entity;
 
 import com.wificaptive.locations.entity.WifiLocation;
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -9,8 +10,9 @@ import java.time.Instant;
 public class DeviceSwapLog {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "location_id", nullable = false)
@@ -47,8 +49,8 @@ public class DeviceSwapLog {
 
     public DeviceSwapLog() {}
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
     public WifiLocation getLocation() { return location; }
     public void setLocation(WifiLocation location) { this.location = location; }

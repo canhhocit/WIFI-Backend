@@ -1,4 +1,5 @@
 package com.wificaptive.locations.dto;
+import java.util.UUID;
 
 import jakarta.validation.constraints.NotBlank;
 import java.util.List;
@@ -13,7 +14,7 @@ public class CreateLocationGroupRequest {
 
     private String description;
     private String color;
-    private List<Long> locationIds;
+    private List<UUID> locationIds;
 
     public CreateLocationGroupRequest() {}
 
@@ -49,11 +50,11 @@ public class CreateLocationGroupRequest {
         this.color = color;
     }
 
-    public List<Long> getLocationIds() {
+    public List<UUID> getLocationIds() {
         return locationIds;
     }
 
-    public void setLocationIds(List<Long> locationIds) {
+    public void setLocationIds(List<UUID> locationIds) {
         this.locationIds = locationIds;
     }
 }

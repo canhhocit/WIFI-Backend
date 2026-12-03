@@ -1,4 +1,5 @@
 package com.wificaptive.verification.repository;
+import java.util.UUID;
 
 import com.wificaptive.verification.entity.RememberedDevice;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,7 +13,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 @Repository
-public interface RememberedDeviceRepository extends JpaRepository<RememberedDevice, Long> {
+public interface RememberedDeviceRepository extends JpaRepository<RememberedDevice, UUID> {
     Optional<RememberedDevice> findByClientMac(String clientMac);
 
     long countByBypassOtpUntilBefore(Instant cutoff);

@@ -1,4 +1,5 @@
 package com.wificaptive.locations.repository;
+import java.util.UUID;
 
 import com.wificaptive.locations.entity.LocationGroup;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface LocationGroupRepository extends JpaRepository<LocationGroup, Long> {
+public interface LocationGroupRepository extends JpaRepository<LocationGroup, UUID> {
 
     Optional<LocationGroup> findByCode(String code);
 
@@ -19,5 +20,5 @@ public interface LocationGroupRepository extends JpaRepository<LocationGroup, Lo
     boolean existsByName(String name);
 
     @Query("SELECT g FROM LocationGroup g JOIN g.locations l WHERE l.id = :locationId")
-    List<LocationGroup> findByLocationId(@Param("locationId") Long locationId);
+    List<LocationGroup> findByLocationId(@Param("locationId") UUID locationId);
 }

@@ -1,12 +1,13 @@
 package com.wificaptive.surveys.dto;
+import java.util.UUID;
 
 import com.wificaptive.surveys.entity.SurveyQuestion;
 import java.util.ArrayList;
 import java.util.List;
 
 public class SurveyQuestionDto {
-    private Long id;
-    private Long surveyId;
+    private UUID id;
+    private UUID surveyId;
     private String questionText;
     private String questionType;
     private String optionsJson;
@@ -26,10 +27,10 @@ public class SurveyQuestionDto {
         return dto;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public Long getSurveyId() { return surveyId; }
-    public void setSurveyId(Long surveyId) { this.surveyId = surveyId; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
+    public UUID getSurveyId() { return surveyId; }
+    public void setSurveyId(UUID surveyId) { this.surveyId = surveyId; }
     public String getQuestionText() { return questionText; }
     public void setQuestionText(String questionText) { this.questionText = questionText; }
     public String getQuestionType() { return questionType; }

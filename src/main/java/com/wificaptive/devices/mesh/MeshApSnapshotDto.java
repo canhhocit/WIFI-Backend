@@ -1,4 +1,5 @@
 package com.wificaptive.devices.mesh;
+import java.util.UUID;
 
 import java.time.Instant;
 import java.util.List;
@@ -16,7 +17,7 @@ import java.util.List;
  *  DISABLED       - máy chủ này chưa bật giám sát mesh trực tiếp (không có đường mạng tới LAN điểm phát)
  */
 public record MeshApSnapshotDto(
-        Long deviceId,
+        UUID deviceId,
         String host,
         String monitoringMode,
         String message,
@@ -57,13 +58,13 @@ public record MeshApSnapshotDto(
         return "LIVE".equals(monitoringMode);
     }
 
-    public static MeshApSnapshotDto status(Long deviceId, String host, String mode, String message,
+    public static MeshApSnapshotDto status(UUID deviceId, String host, String mode, String message,
                                            Instant lastSuccessAt) {
         return new MeshApSnapshotDto(deviceId, host, mode, message, Instant.now(), lastSuccessAt,
                 null, null, null, null, null, null, null, null, List.of(), List.of(), null);
     }
 
-    public MeshApSnapshotDto withDevice(Long id, String hostAddr) {
+    public MeshApSnapshotDto withDevice(UUID id, String hostAddr) {
         return new MeshApSnapshotDto(id, hostAddr, monitoringMode, message, fetchedAt, lastSuccessAt,
                 serialNumber, model, firmwareVersion, hostname, osRelease, uptimeSeconds,
                 memoryUsagePercent, loadAverage1m, radios, clients, credentialState);

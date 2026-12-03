@@ -1,10 +1,11 @@
 package com.wificaptive.settings.dto;
+import java.util.UUID;
 
 import com.wificaptive.settings.entity.SystemSetting;
 import java.time.Instant;
 
 public class SystemSettingDto {
-    private Long id;
+    private UUID id;
     private String settingKey;
     private String settingValue;
     private String description;
@@ -25,11 +26,11 @@ public class SystemSettingDto {
         return dto;
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 

@@ -1,6 +1,7 @@
 package com.wificaptive.settings.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 
 @Entity
 @Table(name = "role_permissions", uniqueConstraints = {
@@ -9,8 +10,9 @@ import jakarta.persistence.*;
 public class RolePermission {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "role_name", nullable = false, length = 50)
     private String roleName;
@@ -46,11 +48,11 @@ public class RolePermission {
         this.canApprove = canApprove;
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 

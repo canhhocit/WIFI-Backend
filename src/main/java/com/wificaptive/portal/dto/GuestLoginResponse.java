@@ -1,10 +1,11 @@
 package com.wificaptive.portal.dto;
+import java.util.UUID;
 
 import com.wificaptive.sessions.entity.SessionStatus;
 import java.time.Instant;
 
 public class GuestLoginResponse {
-    private Long sessionId;
+    private UUID sessionId;
     private String sessionToken;
     private SessionStatus status;
     private boolean simulated;
@@ -17,11 +18,11 @@ public class GuestLoginResponse {
     public GuestLoginResponse() {
     }
 
-    public Long getSessionId() {
+    public UUID getSessionId() {
         return sessionId;
     }
 
-    public void setSessionId(Long sessionId) {
+    public void setSessionId(UUID sessionId) {
         this.sessionId = sessionId;
     }
 

@@ -1,4 +1,5 @@
 package com.wificaptive.geography.dto;
+import java.util.UUID;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -6,7 +7,7 @@ import jakarta.validation.constraints.Size;
 
 public class AdminUnitCreateRequest {
 
-    private Long parentId;
+    private UUID parentId;
 
     @NotBlank(message = "Mã đơn vị địa bàn không được để trống")
     @Size(max = 50)
@@ -23,8 +24,8 @@ public class AdminUnitCreateRequest {
 
     public AdminUnitCreateRequest() {}
 
-    public Long getParentId() { return parentId; }
-    public void setParentId(Long parentId) { this.parentId = parentId; }
+    public UUID getParentId() { return parentId; }
+    public void setParentId(UUID parentId) { this.parentId = parentId; }
 
     public String getCode() { return code; }
     public void setCode(String code) { this.code = code; }

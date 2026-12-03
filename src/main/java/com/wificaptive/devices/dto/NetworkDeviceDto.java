@@ -1,11 +1,12 @@
 package com.wificaptive.devices.dto;
+import java.util.UUID;
 
 import com.wificaptive.devices.entity.NetworkDevice;
 import java.time.Instant;
 
 public class NetworkDeviceDto {
-    private Long id;
-    private Long locationId;
+    private UUID id;
+    private UUID locationId;
     private String locationName;
     private String locationCode;
     private String adminUnitName;
@@ -64,11 +65,11 @@ public class NetworkDeviceDto {
         return dto;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
-    public Long getLocationId() { return locationId; }
-    public void setLocationId(Long locationId) { this.locationId = locationId; }
+    public UUID getLocationId() { return locationId; }
+    public void setLocationId(UUID locationId) { this.locationId = locationId; }
 
     public String getLocationName() { return locationName; }
     public void setLocationName(String locationName) { this.locationName = locationName; }

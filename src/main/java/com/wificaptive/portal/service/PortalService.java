@@ -65,7 +65,7 @@ public class PortalService {
         }
     }
 
-    private final java.util.Map<Long, CachedRouterInfo> primaryRouterCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Map<UUID, CachedRouterInfo> primaryRouterCache = new java.util.concurrent.ConcurrentHashMap<>();
 
     private final java.util.concurrent.ExecutorService gatewayAsyncExecutor = new java.util.concurrent.ThreadPoolExecutor(
             4, 16, 60L, java.util.concurrent.TimeUnit.SECONDS,
@@ -87,6 +87,10 @@ public class PortalService {
     private final java.util.Map<String, CachedLocationPortalData> portalDataCache = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.Map<String, Object> portalLoadLocks = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long PORTAL_CACHE_TTL_MINUTES = 10;
+
+    private record CachedLocationEntity(WifiLocation location, Instant expiresAt) {}
+    private final java.util.Map<String, CachedLocationEntity> locationBySlugCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long LOCATION_SLUG_CACHE_TTL_SECONDS = 120;
 
     private static class CachedLocationPortalData {
         final LocationDto locationDto;
@@ -199,6 +203,10 @@ public class PortalService {
     public void invalidatePortalCache() {
         portalDataCache.clear();
         primaryRouterCache.clear();
+        locationBySlugCache.clear();
+        if (portalLoadLocks.size() > 8000) {
+            portalLoadLocks.clear();
+        }
         log.info("[PortalService] Invalidated portal metadata and router cache");
     }
 
@@ -335,8 +343,23 @@ public class PortalService {
             throw new BadRequestException("You must accept the Terms and Conditions to access the network.");
         }
 
-        WifiLocation location = locationRepository.findBySlug(request.getLocationSlug().trim())
-                .orElseThrow(() -> new ResourceNotFoundException("WifiLocation", "slug", request.getLocationSlug()));
+        String trimmedSlug = request.getLocationSlug().trim();
+        String slugKey = trimmedSlug.toLowerCase();
+        Instant lookupNow = Instant.now();
+        CachedLocationEntity cachedLoc = locationBySlugCache.get(slugKey);
+        WifiLocation location;
+        if (cachedLoc != null && cachedLoc.expiresAt().isAfter(lookupNow)) {
+            location = cachedLoc.location();
+        } else {
+            location = locationRepository.findBySlug(trimmedSlug)
+                    .orElseThrow(() -> new ResourceNotFoundException("WifiLocation", "slug", request.getLocationSlug()));
+            if (location.isActive()) {
+                if (locationBySlugCache.size() > 5000) {
+                    locationBySlugCache.clear();
+                }
+                locationBySlugCache.put(slugKey, new CachedLocationEntity(location, lookupNow.plusSeconds(LOCATION_SLUG_CACHE_TTL_SECONDS)));
+            }
+        }
 
         if (!location.isActive()) {
             throw new BadRequestException("This Wi-Fi location is currently inactive.");
@@ -370,7 +393,7 @@ public class PortalService {
                 if (useAsyncGwn) {
                     if (bypassOnLogin) {
                         CachedRouterInfo priorRouter = resolvePrimaryRouterInfo(prior.getLocation());
-                        Long pId = prior.getId();
+                        UUID pId = prior.getId();
                         String pRef = prior.getGatewayReference();
                         gatewayAsyncExecutor.submit(() -> {
                             try {
@@ -422,7 +445,7 @@ public class PortalService {
 
             if (bypassOnLogin) {
                 CachedRouterInfo routerInfo = resolvePrimaryRouterInfo(location);
-                Long sId = savedSession.getId();
+                UUID sId = savedSession.getId();
                 gatewayAsyncExecutor.submit(() -> {
                     try {
                         liveGwnAdapter.authorizeSessionForRouter(
@@ -620,7 +643,7 @@ public class PortalService {
         com.wificaptive.gateway.adapter.GwnCloudGatewayAdapter liveGwnAdapter = unwrapGwnAdapter();
         if (asyncBypassOnLogin && liveGwnAdapter != null && liveGwnAdapter.isLiveCredentialsConfigured()) {
             CachedRouterInfo routerInfo = resolvePrimaryRouterInfo(session.getLocation());
-            Long sId = session.getId();
+            UUID sId = session.getId();
             String mac = session.getMacAddress();
             String ip = session.getIpAddress();
             String gwRef = session.getGatewayReference();
@@ -656,7 +679,7 @@ public class PortalService {
     }
 
     private GatewayAuthResult authorizeGatewayForLocation(
-            Long sessionId,
+            UUID sessionId,
             String clientMac,
             String clientIp,
             Integer durationMinutes,
@@ -674,7 +697,7 @@ public class PortalService {
     }
 
     private void revokeGatewayForLocation(
-            Long sessionId,
+            UUID sessionId,
             String clientMac,
             String clientIp,
             String gatewayReference,

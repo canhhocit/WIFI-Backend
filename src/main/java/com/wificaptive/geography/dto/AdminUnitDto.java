@@ -1,11 +1,12 @@
 package com.wificaptive.geography.dto;
+import java.util.UUID;
 
 import java.time.Instant;
 import java.util.List;
 
 public class AdminUnitDto {
-    private Long id;
-    private Long parentId;
+    private UUID id;
+    private UUID parentId;
     private String parentName;
     private String code;
     private String name;
@@ -18,11 +19,11 @@ public class AdminUnitDto {
 
     public AdminUnitDto() {}
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
-    public Long getParentId() { return parentId; }
-    public void setParentId(Long parentId) { this.parentId = parentId; }
+    public UUID getParentId() { return parentId; }
+    public void setParentId(UUID parentId) { this.parentId = parentId; }
 
     public String getParentName() { return parentName; }
     public void setParentName(String parentName) { this.parentName = parentName; }

@@ -18,6 +18,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -89,7 +90,7 @@ public class AuthService {
         return toEnrichedDto(user);
     }
 
-    public void changePassword(Long userId, ChangePasswordRequest request, HttpServletRequest httpRequest) {
+    public void changePassword(UUID userId, ChangePasswordRequest request, HttpServletRequest httpRequest) {
         AdminUser user = adminUserRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("AdminUser", "id", userId));
 

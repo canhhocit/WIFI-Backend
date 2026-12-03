@@ -1,4 +1,5 @@
 package com.wificaptive.authentication.controller;
+import java.util.UUID;
 
 import com.wificaptive.authentication.dto.AdminUserDto;
 import com.wificaptive.authentication.dto.CreateAdminUserRequest;
@@ -41,7 +42,7 @@ public class AdminUserController {
 
     @GetMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('USERS', 'VIEW')")
-    public ResponseEntity<ApiResponse<AdminUserDto>> getUserById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<AdminUserDto>> getUserById( UUID id) {
         AdminUserDto user = adminUserService.getUserById(id);
         return ResponseEntity.ok(ApiResponse.ok(user));
     }
@@ -60,7 +61,7 @@ public class AdminUserController {
     @PutMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('USERS', 'EDIT')")
     public ResponseEntity<ApiResponse<AdminUserDto>> updateUser(
-            @PathVariable Long id,
+             UUID id,
             @Valid @RequestBody UpdateAdminUserRequest request,
             @AuthenticationPrincipal UserDetails principal
     ) {
@@ -72,7 +73,7 @@ public class AdminUserController {
     @PatchMapping("/{id}/toggle-status")
     @PreAuthorize("@rbac.hasPermission('USERS', 'EDIT')")
     public ResponseEntity<ApiResponse<AdminUserDto>> toggleUserStatus(
-            @PathVariable Long id,
+             UUID id,
             @AuthenticationPrincipal UserDetails principal
     ) {
         String username = principal != null ? principal.getUsername() : "SYSTEM";
@@ -83,7 +84,7 @@ public class AdminUserController {
     @PatchMapping("/{id}/unlock")
     @PreAuthorize("@rbac.hasPermission('USERS', 'EDIT')")
     public ResponseEntity<ApiResponse<AdminUserDto>> unlockUser(
-            @PathVariable Long id,
+             UUID id,
             @AuthenticationPrincipal UserDetails principal
     ) {
         String username = principal != null ? principal.getUsername() : "SYSTEM";
@@ -94,7 +95,7 @@ public class AdminUserController {
     @DeleteMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('USERS', 'DELETE')")
     public ResponseEntity<ApiResponse<Void>> deleteUser(
-            @PathVariable Long id,
+             UUID id,
             @AuthenticationPrincipal UserDetails principal
     ) {
         String username = principal != null ? principal.getUsername() : "SYSTEM";

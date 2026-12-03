@@ -1,4 +1,5 @@
 package com.wificaptive.surveys.dto;
+import java.util.UUID;
 
 import com.wificaptive.surveys.entity.Survey;
 import java.time.Instant;
@@ -6,8 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SurveyDto {
-    private Long id;
-    private Long campaignId;
+    private UUID id;
+    private UUID campaignId;
     private String title;
     private String description;
     private Integer maxResponsesQuota;
@@ -31,10 +32,10 @@ public class SurveyDto {
         return dto;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public Long getCampaignId() { return campaignId; }
-    public void setCampaignId(Long campaignId) { this.campaignId = campaignId; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
+    public UUID getCampaignId() { return campaignId; }
+    public void setCampaignId(UUID campaignId) { this.campaignId = campaignId; }
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
     public String getDescription() { return description; }

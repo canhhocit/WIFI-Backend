@@ -1,4 +1,5 @@
 package com.wificaptive.surveys.service;
+import java.util.UUID;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -72,7 +73,7 @@ public class SurveyService {
     }
 
     @Transactional(readOnly = true)
-    public SurveyDto getSurveyWithDetails(Long id) {
+    public SurveyDto getSurveyWithDetails(UUID id) {
         Survey s = surveyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Survey not found with id: " + id));
 
@@ -92,7 +93,7 @@ public class SurveyService {
     }
 
     @Transactional(readOnly = true)
-    public SurveyDto getActiveSurveyForCampaign(Long campaignId) {
+    public SurveyDto getActiveSurveyForCampaign(UUID campaignId) {
         if (campaignId == null) return null;
         return surveyRepository.findByCampaignIdAndActiveTrue(campaignId)
                 .map(s -> getSurveyWithDetails(s.getId()))
@@ -117,8 +118,8 @@ public class SurveyService {
 
         Survey saved = surveyRepository.save(s);
 
-        Map<Long, Long> draftQuestionIdMap = new HashMap<>();
-        Map<Long, Integer> questionOrderByDraftId = new HashMap<>();
+        Map<UUID, UUID> draftQuestionIdMap = new HashMap<>();
+        Map<UUID, Integer> questionOrderByDraftId = new HashMap<>();
         List<Map.Entry<SurveyQuestionDto, SurveyQuestion>> createdQuestions = new ArrayList<>();
         if (dto.getQuestions() != null) {
             int order = 0;
@@ -149,9 +150,9 @@ public class SurveyService {
                     SurveyBranchingRule rule = new SurveyBranchingRule();
                     rule.setQuestionId(savedQ.getId());
                     rule.setConditionValue(rDto.getConditionValue());
-                    Long targetId = rDto.getNextQuestionId();
+                    UUID targetId = rDto.getNextQuestionId();
                     if (targetId != null) {
-                        Long targetDraftId = targetId;
+                        UUID targetDraftId = targetId;
                         targetId = draftQuestionIdMap.get(targetDraftId);
                         Integer targetOrder = questionOrderByDraftId.get(targetDraftId);
                         if (targetId == null || targetOrder == null) {
@@ -173,7 +174,7 @@ public class SurveyService {
     }
 
     @Transactional
-    public SurveyResponseDto submitResponse(Long surveyId, SurveyResponseSubmitRequest req) {
+    public SurveyResponseDto submitResponse(UUID surveyId, SurveyResponseSubmitRequest req) {
         Survey s = surveyRepository.findById(surveyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Survey not found with id: " + surveyId));
 
@@ -210,20 +211,20 @@ public class SurveyService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<SurveyResponseDto> getResponses(Long surveyId, Long locationId, int page, int size) {
+    public PageResponse<SurveyResponseDto> getResponses(UUID surveyId, UUID locationId, int page, int size) {
         PageRequest pr = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "submittedAt"));
         Page<SurveyResponse> p;
-        if (locationId != null && locationId > 0) {
+        if (locationId != null) {
             p = responseRepository.findBySurveyIdAndLocationId(surveyId, locationId, pr);
         } else {
             p = responseRepository.findBySurveyId(surveyId, pr);
         }
 
-        java.util.Set<Long> pageLocIds = p.getContent().stream()
+        java.util.Set<UUID> pageLocIds = p.getContent().stream()
                 .map(SurveyResponse::getLocationId)
                 .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toSet());
-        Map<Long, String> locationNameMap = pageLocIds.isEmpty() ? Map.of() :
+        Map<UUID, String> locationNameMap = pageLocIds.isEmpty() ? Map.of() :
                 locationRepository.findAllById(pageLocIds).stream()
                         .collect(Collectors.toMap(WifiLocation::getId, WifiLocation::getName, (a, b) -> a));
 
@@ -239,23 +240,23 @@ public class SurveyService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<SurveyResponseDto> getResponses(Long surveyId, int page, int size) {
+    public PageResponse<SurveyResponseDto> getResponses(UUID surveyId, int page, int size) {
         return getResponses(surveyId, null, page, size);
     }
 
     @Transactional(readOnly = true)
-    public SurveyAnalyticsDto getSurveyAnalytics(Long surveyId) {
+    public SurveyAnalyticsDto getSurveyAnalytics(UUID surveyId) {
         Survey survey = surveyRepository.findById(surveyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Survey not found with id: " + surveyId));
 
         List<SurveyQuestion> questions = questionRepository.findBySurveyIdOrderBySortOrderAsc(surveyId);
         List<SurveyResponse> responses = responseRepository.findBySurveyId(surveyId, PageRequest.of(0, 10000, Sort.by(Sort.Direction.DESC, "submittedAt"))).getContent();
 
-        java.util.Set<Long> responseLocIds = responses.stream()
+        java.util.Set<UUID> responseLocIds = responses.stream()
                 .map(SurveyResponse::getLocationId)
                 .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toSet());
-        Map<Long, String> locationNameMap = responseLocIds.isEmpty() ? Map.of() :
+        Map<UUID, String> locationNameMap = responseLocIds.isEmpty() ? Map.of() :
                 locationRepository.findAllById(responseLocIds).stream()
                         .collect(Collectors.toMap(WifiLocation::getId, WifiLocation::getName, (a, b) -> a));
 
@@ -384,7 +385,7 @@ public class SurveyService {
     }
 
     @Transactional(readOnly = true)
-    public byte[] exportResponsesExcel(Long surveyId) {
+    public byte[] exportResponsesExcel(UUID surveyId) {
         Survey survey = surveyRepository.findById(surveyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Survey not found with id: " + surveyId));
         List<SurveyQuestion> questions = questionRepository.findBySurveyIdOrderBySortOrderAsc(surveyId);
@@ -395,7 +396,7 @@ public class SurveyService {
     }
 
     @Transactional
-    public SurveyDto toggleSurvey(Long id) {
+    public SurveyDto toggleSurvey(UUID id) {
         Survey s = surveyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Survey not found with id: " + id));
         s.setActive(!s.isActive());
@@ -405,7 +406,7 @@ public class SurveyService {
     }
 
     @Transactional
-    public void deleteSurvey(Long id) {
+    public void deleteSurvey(UUID id) {
         Survey s = surveyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Survey not found with id: " + id));
 
@@ -421,7 +422,7 @@ public class SurveyService {
     }
 
     @Transactional(readOnly = true)
-    public String exportResponsesCsv(Long surveyId) {
+    public String exportResponsesCsv(UUID surveyId) {
         if (!surveyRepository.existsById(surveyId)) {
             throw new ResourceNotFoundException("Survey not found with id: " + surveyId);
         }

@@ -1,4 +1,5 @@
 package com.wificaptive.reporting.service;
+import java.util.UUID;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.wificaptive.archive.repository.DailyLocationSessionStatsRepository;
@@ -166,11 +167,11 @@ public class GovernmentReportService {
             deployedLocations = Collections.emptyList();
         }
         int deployedCount = deployedLocations.size();
-        Set<Long> onlineDeviceLocationIds = null;
+        Set<UUID> onlineDeviceLocationIds = null;
         if (networkDeviceRepository != null) {
             onlineDeviceLocationIds = networkDeviceRepository.findOnlineDeviceLocationIds();
         }
-        final Set<Long> liveOnlineIds = onlineDeviceLocationIds;
+        final Set<UUID> liveOnlineIds = onlineDeviceLocationIds;
         int activeLocations = (int) deployedLocations.stream()
                 .filter(loc -> loc.isActive() && (liveOnlineIds == null || liveOnlineIds.contains(loc.getId())))
                 .count();
@@ -227,14 +228,14 @@ public class GovernmentReportService {
         avgMttrHours = Math.round(avgMttrHours * 10.0) / 10.0;
 
         // 6. Thống kê phiên và dung lượng theo từng Location ID trong kỳ
-        Map<Long, Long> locationSessionsMap = new HashMap<>();
-        Map<Long, Long> locationBytesMap = new HashMap<>();
+        Map<UUID, Long> locationSessionsMap = new HashMap<>();
+        Map<UUID, Long> locationBytesMap = new HashMap<>();
         try {
             List<Object[]> sessionStats = sessionRepository.sumSessionStatsGroupByLocationBetween(window.start(), window.end());
             if (sessionStats != null) {
                 for (Object[] row : sessionStats) {
                     if (row != null && row.length >= 3 && row[0] != null) {
-                        Long locId = ((Number) row[0]).longValue();
+                        UUID locId = (UUID) row[0];
                         Long count = row[1] != null ? ((Number) row[1]).longValue() : 0L;
                         Long bytes = row[2] != null ? ((Number) row[2]).longValue() : 0L;
                         locationSessionsMap.merge(locId, count, Long::sum);
@@ -247,7 +248,7 @@ public class GovernmentReportService {
                 if (archivedStats != null) {
                     for (Object[] row : archivedStats) {
                         if (row != null && row.length >= 3 && row[0] != null) {
-                            Long locId = ((Number) row[0]).longValue();
+                            UUID locId = (UUID) row[0];
                             Long count = row[1] != null ? ((Number) row[1]).longValue() : 0L;
                             Long bytes = row[2] != null ? ((Number) row[2]).longValue() : 0L;
                             locationSessionsMap.merge(locId, count, Long::sum);
@@ -259,8 +260,8 @@ public class GovernmentReportService {
         } catch (Exception ignored) {}
 
         // Thống kê sự cố & vi phạm SLA theo Location ID trong kỳ
-        Map<Long, Integer> locationIncidentsMap = new HashMap<>();
-        Map<Long, Integer> locationBreachedMap = new HashMap<>();
+        Map<UUID, Integer> locationIncidentsMap = new HashMap<>();
+        Map<UUID, Integer> locationBreachedMap = new HashMap<>();
         for (IncidentTicket t : periodIncidents) {
             if (t.getLocationId() != null) {
                 locationIncidentsMap.merge(t.getLocationId(), 1, Integer::sum);
@@ -277,7 +278,7 @@ public class GovernmentReportService {
         List<DistrictStatDto> unitStats = new ArrayList<>();
 
         if (units.isEmpty()) {
-            unitStats.add(new DistrictStatDto(1L, "Toàn Thành Phố", deployedCount, activeLocations, Math.round(availabilityRate * 10.0) / 10.0, totalSessions, Math.round((totalBytes / (1024.0 * 1024.0 * 1024.0)) * 100.0) / 100.0, totalIncidents, Math.round(slaCompliance * 10.0) / 10.0));
+            unitStats.add(new DistrictStatDto(null, "Toàn Thành Phố", deployedCount, activeLocations, Math.round(availabilityRate * 10.0) / 10.0, totalSessions, Math.round((totalBytes / (1024.0 * 1024.0 * 1024.0)) * 100.0) / 100.0, totalIncidents, Math.round(slaCompliance * 10.0) / 10.0));
         } else {
             for (AdministrativeUnit u : units) {
                 // Lọc các điểm phát trực thuộc Phường / Xã / Đặc khu này

@@ -1,4 +1,5 @@
 package com.wificaptive.campaigns.repository;
+import java.util.UUID;
 
 import com.wificaptive.campaigns.entity.CampaignApproval;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,11 +11,11 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 @Repository
-public interface CampaignApprovalRepository extends JpaRepository<CampaignApproval, Long> {
-    List<CampaignApproval> findByCampaignIdOrderByCreatedAtDesc(Long campaignId);
+public interface CampaignApprovalRepository extends JpaRepository<CampaignApproval, UUID> {
+    List<CampaignApproval> findByCampaignIdOrderByCreatedAtDesc(UUID campaignId);
 
     @Modifying
     @Query("DELETE FROM CampaignApproval a WHERE a.campaignId = :campaignId")
-    void deleteByCampaignId(@Param("campaignId") Long campaignId);
+    void deleteByCampaignId(@Param("campaignId") UUID campaignId);
 }
 

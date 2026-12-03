@@ -1,6 +1,7 @@
 package com.wificaptive.incidents.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -8,11 +9,12 @@ import java.time.Instant;
 public class CitizenIssueReport {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "location_id")
-    private Long locationId;
+    private UUID locationId;
 
     @Column(name = "client_mac", length = 50)
     private String clientMac;
@@ -36,7 +38,7 @@ public class CitizenIssueReport {
     private String status = "PENDING"; // PENDING, AGGREGATED_TO_INCIDENT, RESOLVED
 
     @Column(name = "incident_ticket_id")
-    private Long incidentTicketId;
+    private UUID incidentTicketId;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
@@ -49,11 +51,11 @@ public class CitizenIssueReport {
         if (status == null) status = "PENDING";
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
-    public Long getLocationId() { return locationId; }
-    public void setLocationId(Long locationId) { this.locationId = locationId; }
+    public UUID getLocationId() { return locationId; }
+    public void setLocationId(UUID locationId) { this.locationId = locationId; }
 
     public String getClientMac() { return clientMac; }
     public void setClientMac(String clientMac) { this.clientMac = clientMac; }
@@ -76,8 +78,8 @@ public class CitizenIssueReport {
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 
-    public Long getIncidentTicketId() { return incidentTicketId; }
-    public void setIncidentTicketId(Long incidentTicketId) { this.incidentTicketId = incidentTicketId; }
+    public UUID getIncidentTicketId() { return incidentTicketId; }
+    public void setIncidentTicketId(UUID incidentTicketId) { this.incidentTicketId = incidentTicketId; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

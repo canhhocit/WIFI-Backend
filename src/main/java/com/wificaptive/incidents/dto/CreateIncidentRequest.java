@@ -1,13 +1,14 @@
 package com.wificaptive.incidents.dto;
+import java.util.UUID;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 public class CreateIncidentRequest {
 
-    private Long locationId;
+    private UUID locationId;
 
-    private Long deviceId;
+    private UUID deviceId;
 
     private String incidentType = "SYSTEM_DEGRADATION"; // POWER_OUTAGE, FIBER_CUT, HARDWARE_FAULT, SYSTEM_DEGRADATION
 
@@ -20,12 +21,12 @@ public class CreateIncidentRequest {
     private String assignedTo;
     private String assignedGroup;
     private Integer slaHours; // e.g. 4 for CRITICAL, 8 for MAJOR
-    private Long citizenReportId;
+    private UUID citizenReportId;
 
-    public Long getLocationId() { return locationId; }
-    public void setLocationId(Long locationId) { this.locationId = locationId; }
-    public Long getDeviceId() { return deviceId; }
-    public void setDeviceId(Long deviceId) { this.deviceId = deviceId; }
+    public UUID getLocationId() { return locationId; }
+    public void setLocationId(UUID locationId) { this.locationId = locationId; }
+    public UUID getDeviceId() { return deviceId; }
+    public void setDeviceId(UUID deviceId) { this.deviceId = deviceId; }
     public String getIncidentType() {
         return (incidentType != null && !incidentType.isBlank()) ? incidentType : "SYSTEM_DEGRADATION";
     }
@@ -48,7 +49,7 @@ public class CreateIncidentRequest {
     public void setAssignedGroup(String assignedGroup) { this.assignedGroup = assignedGroup; }
     public Integer getSlaHours() { return slaHours; }
     public void setSlaHours(Integer slaHours) { this.slaHours = slaHours; }
-    public Long getCitizenReportId() { return citizenReportId; }
-    public void setCitizenReportId(Long citizenReportId) { this.citizenReportId = citizenReportId; }
+    public UUID getCitizenReportId() { return citizenReportId; }
+    public void setCitizenReportId(UUID citizenReportId) { this.citizenReportId = citizenReportId; }
 }
 

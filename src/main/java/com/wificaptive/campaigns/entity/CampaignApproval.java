@@ -1,6 +1,7 @@
 package com.wificaptive.campaigns.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -8,11 +9,12 @@ import java.time.Instant;
 public class CampaignApproval {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "campaign_id", nullable = false)
-    private Long campaignId;
+    private UUID campaignId;
 
     @Column(nullable = false, length = 50)
     private String action; // SUBMIT, APPROVE, REJECT
@@ -28,7 +30,7 @@ public class CampaignApproval {
 
     public CampaignApproval() {}
 
-    public CampaignApproval(Long campaignId, String action, String actor, String comment) {
+    public CampaignApproval(UUID campaignId, String action, String actor, String comment) {
         this.campaignId = campaignId;
         this.action = action;
         this.actor = actor;
@@ -36,11 +38,11 @@ public class CampaignApproval {
         this.createdAt = Instant.now();
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
-    public Long getCampaignId() { return campaignId; }
-    public void setCampaignId(Long campaignId) { this.campaignId = campaignId; }
+    public UUID getCampaignId() { return campaignId; }
+    public void setCampaignId(UUID campaignId) { this.campaignId = campaignId; }
 
     public String getAction() { return action; }
     public void setAction(String action) { this.action = action; }

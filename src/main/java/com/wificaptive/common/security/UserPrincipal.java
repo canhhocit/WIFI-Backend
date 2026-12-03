@@ -7,10 +7,11 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.UUID;
 
 public class UserPrincipal implements UserDetails {
 
-    private final Long id;
+    private final UUID id;
     private final String username;
     private final String password;
     private final String email;
@@ -19,7 +20,7 @@ public class UserPrincipal implements UserDetails {
     private final boolean accountNonLocked;
     private final Collection<? extends GrantedAuthority> authorities;
 
-    public UserPrincipal(Long id, String username, String password, String email, String fullName, boolean enabled, boolean accountNonLocked, Collection<? extends GrantedAuthority> authorities) {
+    public UserPrincipal(UUID id, String username, String password, String email, String fullName, boolean enabled, boolean accountNonLocked, Collection<? extends GrantedAuthority> authorities) {
         this.id = id;
         this.username = username;
         this.password = password;
@@ -44,7 +45,7 @@ public class UserPrincipal implements UserDetails {
         );
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 

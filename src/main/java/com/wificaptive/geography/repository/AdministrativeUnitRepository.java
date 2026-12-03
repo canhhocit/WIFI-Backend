@@ -1,4 +1,5 @@
 package com.wificaptive.geography.repository;
+import java.util.UUID;
 
 import com.wificaptive.geography.entity.AdministrativeUnit;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface AdministrativeUnitRepository extends JpaRepository<AdministrativeUnit, Long> {
+public interface AdministrativeUnitRepository extends JpaRepository<AdministrativeUnit, UUID> {
 
     Optional<AdministrativeUnit> findByCode(String code);
 
@@ -20,7 +21,7 @@ public interface AdministrativeUnitRepository extends JpaRepository<Administrati
 
     List<AdministrativeUnit> findByLevelOrderByCodeAsc(Integer level);
 
-    List<AdministrativeUnit> findByParentIdOrderByCodeAsc(Long parentId);
+    List<AdministrativeUnit> findByParentIdOrderByCodeAsc(UUID parentId);
 
     List<AdministrativeUnit> findByParentIsNullOrderByCodeAsc();
 

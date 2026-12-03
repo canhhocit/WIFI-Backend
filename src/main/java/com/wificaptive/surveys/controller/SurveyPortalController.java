@@ -1,4 +1,5 @@
 package com.wificaptive.surveys.controller;
+import java.util.UUID;
 
 import com.wificaptive.common.dto.ApiResponse;
 import com.wificaptive.surveys.dto.SurveyDto;
@@ -19,13 +20,13 @@ public class SurveyPortalController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<SurveyDto> getSurveyForGuest(@PathVariable Long id) {
+    public ApiResponse<SurveyDto> getSurveyForGuest( UUID id) {
         return ApiResponse.ok(surveyService.getSurveyWithDetails(id));
     }
 
     @PostMapping("/{id}/submit")
     public ApiResponse<SurveyResponseDto> submitSurveyResponse(
-            @PathVariable Long id,
+             UUID id,
             @Valid @RequestBody SurveyResponseSubmitRequest req) {
         return ApiResponse.ok("Gửi phản hồi khảo sát thành công. Cảm ơn quý khách!", surveyService.submitResponse(id, req));
     }

@@ -1,4 +1,5 @@
 package com.wificaptive.gis.controller;
+import java.util.UUID;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -56,7 +57,7 @@ public class GisMapController {
             locations = locationRepository.findByDeletedFalse(org.springframework.data.domain.Pageable.unpaged()).getContent();
         }
 
-        java.util.Set<Long> scopedUnitIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedUnitIds() : null;
+        java.util.Set<UUID> scopedUnitIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedUnitIds() : null;
         if (scopedUnitIds != null) {
             locations = locations.stream()
                     .filter(loc -> loc.getAdminUnit() != null && scopedUnitIds.contains(loc.getAdminUnit().getId()))
@@ -64,10 +65,10 @@ public class GisMapController {
         }
 
         // Pre-aggregate devices, active sessions, and open incidents in 3 bulk GROUP BY queries (eliminates N+1)
-        Map<Long, int[]> deviceStatsByLoc = new HashMap<>(); // [total, online, hasRouter(0/1), routerOnline(0/1)]
+        Map<UUID, int[]> deviceStatsByLoc = new HashMap<>(); // [total, online, hasRouter(0/1), routerOnline(0/1)]
         try {
             for (Object[] row : deviceRepository.summarizeDevicesByLocation()) {
-                Long locId = ((Number) row[0]).longValue();
+                UUID locId = (UUID) row[0];
                 String devType = row[1] != null ? row[1].toString() : "";
                 String devStatus = row[2] != null ? row[2].toString() : "";
                 int count = ((Number) row[3]).intValue();
@@ -87,21 +88,21 @@ public class GisMapController {
         } catch (Exception ignored) {
         }
 
-        Map<Long, Integer> activeSessionsByLoc = new HashMap<>();
+        Map<UUID, Integer> activeSessionsByLoc = new HashMap<>();
         try {
             for (Object[] row : sessionRepository.countSessionsGroupByLocationAndStatus(SessionStatus.AUTHORIZED)) {
                 if (row[0] != null && row[1] != null) {
-                    activeSessionsByLoc.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue());
+                    activeSessionsByLoc.put((UUID) row[0], ((Number) row[1]).intValue());
                 }
             }
         } catch (Exception ignored) {
         }
 
-        Map<Long, Integer> openIncidentsByLoc = new HashMap<>();
+        Map<UUID, Integer> openIncidentsByLoc = new HashMap<>();
         try {
             for (Object[] row : incidentRepository.countIncidentsGroupByLocationAndStatusIn(List.of("OPEN", "IN_PROGRESS"))) {
                 if (row[0] != null && row[1] != null) {
-                    openIncidentsByLoc.put(((Number) row[0]).longValue(), ((Number) row[1]).intValue());
+                    openIncidentsByLoc.put((UUID) row[0], ((Number) row[1]).intValue());
                 }
             }
         } catch (Exception ignored) {

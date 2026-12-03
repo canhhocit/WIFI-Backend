@@ -1,4 +1,5 @@
 package com.wificaptive.analytics.service;
+import java.util.UUID;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wificaptive.analytics.dto.AuthFunnelStepDto;
@@ -111,8 +112,8 @@ public class AnalyticsService {
         long activeSessions = sessionRepository.countActiveSessions(now);
         long todaySessions = sessionRepository.countSessionsSince(startOfToday);
         long totalLocations = locationRepository.countByDeletedFalse();
-        Set<Long> onlineRouterLocationIds = networkDeviceRepository.findOnlineRouterLocationIds();
-        Set<Long> routerLocationIds = networkDeviceRepository.findRouterLocationIds();
+        Set<UUID> onlineRouterLocationIds = networkDeviceRepository.findOnlineRouterLocationIds();
+        Set<UUID> routerLocationIds = networkDeviceRepository.findRouterLocationIds();
         List<com.wificaptive.locations.entity.WifiLocation> activeLocationsList =
                 locationRepository.findByActiveTrueAndDeletedFalse();
 
@@ -202,14 +203,14 @@ public class AnalyticsService {
         // AP Online = tổng cổng LAN ON (active_ap_count); Offline = kỳ vọng - online. Nhất quán với panel theo cổng.
         // Không phụ thuộc AP có đăng ký trong DB hay không (zero-touch).
         final int targetApPerSite = 4;
-        java.util.Map<Long, Integer> apOnByLoc = new java.util.HashMap<>();
-        java.util.Map<Long, Integer> apTotalByLoc = new java.util.HashMap<>();
+        java.util.Map<UUID, Integer> apOnByLoc = new java.util.HashMap<>();
+        java.util.Map<UUID, Integer> apTotalByLoc = new java.util.HashMap<>();
         for (com.wificaptive.locations.entity.WifiLocation loc : activeLocationsList) {
             if (loc.getActiveApCount() != null) apOnByLoc.put(loc.getId(), loc.getActiveApCount());
             if (loc.getApTotalCount() != null) apTotalByLoc.put(loc.getId(), loc.getApTotalCount());
         }
         long apOnline = 0, apExpected = 0;
-        for (Long locId : routerLocationIds) {
+        for (UUID locId : routerLocationIds) {
             int on = Math.max(0, apOnByLoc.getOrDefault(locId, 0));
             Integer total = apTotalByLoc.get(locId);
             // kỳ vọng = min(4, số cổng thật); chưa có dữ liệu cổng -> tạm dùng 4.

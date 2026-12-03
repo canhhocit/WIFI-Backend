@@ -1,4 +1,5 @@
 package com.wificaptive.archive.controller;
+import java.util.UUID;
 
 import com.wificaptive.archive.dto.ArchiveConfigDto;
 import com.wificaptive.archive.dto.ArchiveRunResultDto;
@@ -50,8 +51,7 @@ public class LogArchiveController {
 
     @GetMapping("/{id}/download")
     @PreAuthorize("@rbac.hasPermission('INCIDENTS', 'VIEW') or @rbac.hasPermission('SETTINGS', 'VIEW')")
-    public ResponseEntity<InputStreamResource> downloadArchive(
-            @PathVariable Long id,
+    public ResponseEntity<InputStreamResource> downloadArchive( @PathVariable UUID id,
             @AuthenticationPrincipal UserDetails principal
     ) {
         LogArchiveBatch batch = archiveService.getBatchForDownload(id);

@@ -1,10 +1,11 @@
 package com.wificaptive.devices.dto;
+import java.util.UUID;
 
 import com.wificaptive.devices.entity.Device;
 import java.time.Instant;
 
 public class DeviceDto {
-    private Long id;
+    private UUID id;
     private String macAddress;
     private String ipAddress;
     private String hostname;
@@ -36,11 +37,11 @@ public class DeviceDto {
         return dto;
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 

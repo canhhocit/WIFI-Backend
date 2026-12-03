@@ -1,10 +1,11 @@
 package com.wificaptive.devices.dto;
+import java.util.UUID;
 
 import jakarta.validation.constraints.NotBlank;
 
 public class NetworkDeviceUpsertRequest {
 
-    private Long locationId;
+    private UUID locationId;
 
     private String name;
 
@@ -27,8 +28,8 @@ public class NetworkDeviceUpsertRequest {
 
     private String status;
 
-    public Long getLocationId() { return locationId; }
-    public void setLocationId(Long locationId) { this.locationId = locationId; }
+    public UUID getLocationId() { return locationId; }
+    public void setLocationId(UUID locationId) { this.locationId = locationId; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }

@@ -1,7 +1,8 @@
 package com.wificaptive.incidents.dto;
+import java.util.UUID;
 
 public record IncidentAssigneeDto(
-        Long id,
+        UUID id,
         String username,
         String fullName,
         String role,

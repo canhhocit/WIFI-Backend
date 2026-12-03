@@ -1,4 +1,5 @@
 package com.wificaptive.portal.template.controller;
+import java.util.UUID;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -50,13 +51,13 @@ public class PortalTemplateController {
     }
 
     @GetMapping("/{id}/versions")
-    public ApiResponse<List<com.wificaptive.portal.template.dto.PortalTemplateVersionDto>> getVersions(@PathVariable Long id) {
+    public ApiResponse<List<com.wificaptive.portal.template.dto.PortalTemplateVersionDto>> getVersions( UUID id) {
         return ApiResponse.ok(service.getTemplateVersions(id));
     }
 
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'EDIT')")
     @PostMapping("/{id}/rollback/{version}")
-    public ApiResponse<PortalTemplateDto> rollbackVersion(@PathVariable Long id, @PathVariable Integer version) {
+    public ApiResponse<PortalTemplateDto> rollbackVersion( @PathVariable UUID id, @PathVariable Integer version) {
         PortalTemplateDto restored = service.rollbackToVersion(id, version);
         portalService.invalidatePortalCache();
         return ApiResponse.ok("Khôi phục phiên bản v" + version + " thành công", restored);

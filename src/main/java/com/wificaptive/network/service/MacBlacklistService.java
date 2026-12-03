@@ -1,4 +1,5 @@
 package com.wificaptive.network.service;
+import java.util.UUID;
 
 import com.wificaptive.common.exception.ResourceNotFoundException;
 import com.wificaptive.network.dto.CreateBlacklistRequest;
@@ -15,16 +16,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
-@Transactional
 public class MacBlacklistService {
 
     private static final Logger log = LoggerFactory.getLogger(MacBlacklistService.class);
+    private static final long BLACKLIST_CACHE_TTL_SECONDS = 60L;
+    private static final int MAX_BLACKLIST_CACHE_SIZE = 50_000;
+
+    private record CachedBlacklistStatus(boolean blacklisted, Instant expiresAt) {}
 
     private final MacBlacklistRepository blacklistRepository;
     private final GuestSessionService guestSessionService;
+    private final Map<String, CachedBlacklistStatus> blacklistCache = new ConcurrentHashMap<>();
 
     public MacBlacklistService(MacBlacklistRepository blacklistRepository) {
         this(blacklistRepository, null);
@@ -38,12 +45,26 @@ public class MacBlacklistService {
         this.guestSessionService = guestSessionService;
     }
 
-    @Transactional(readOnly = true)
     public boolean isBlacklisted(String macAddress) {
         if (macAddress == null || macAddress.isBlank()) {
             return false;
         }
-        return blacklistRepository.existsByMacAddressIgnoreCaseAndActiveTrue(macAddress.trim());
+        String trimmed = macAddress.trim();
+        String cacheKey = trimmed.toUpperCase();
+        Instant now = Instant.now();
+        CachedBlacklistStatus cached = blacklistCache.get(cacheKey);
+        if (cached != null && cached.expiresAt().isAfter(now)) {
+            return cached.blacklisted();
+        }
+        boolean blacklisted = blacklistRepository.existsByMacAddressIgnoreCaseAndActiveTrue(trimmed);
+        if (blacklistCache.size() >= MAX_BLACKLIST_CACHE_SIZE) {
+            blacklistCache.entrySet().removeIf(e -> !e.getValue().expiresAt().isAfter(now));
+            if (blacklistCache.size() >= MAX_BLACKLIST_CACHE_SIZE) {
+                blacklistCache.clear();
+            }
+        }
+        blacklistCache.put(cacheKey, new CachedBlacklistStatus(blacklisted, now.plusSeconds(BLACKLIST_CACHE_TTL_SECONDS)));
+        return blacklisted;
     }
 
     @Transactional(readOnly = true)
@@ -54,6 +75,7 @@ public class MacBlacklistService {
         return page.map(MacBlacklistDto::fromEntity);
     }
 
+    @Transactional
     public MacBlacklistDto addToBlacklist(CreateBlacklistRequest req, String adminUsername) {
         String normalizedMac = req.macAddress().trim().toUpperCase();
         Optional<MacBlacklist> existing = blacklistRepository.findByMacAddressIgnoreCase(normalizedMac);
@@ -76,6 +98,7 @@ public class MacBlacklistService {
 
         log.warn("Device MAC {} added to blacklist by {}. Reason: {}", normalizedMac, adminUsername, req.reason());
         MacBlacklist saved = blacklistRepository.save(entry);
+        blacklistCache.put(normalizedMac, new CachedBlacklistStatus(true, Instant.now().plusSeconds(BLACKLIST_CACHE_TTL_SECONDS)));
         if (guestSessionService != null) {
             guestSessionService.enforceHardwareMacBlock(
                     normalizedMac,
@@ -86,12 +109,16 @@ public class MacBlacklistService {
         return MacBlacklistDto.fromEntity(saved);
     }
 
-    public MacBlacklistDto unblock(Long id) {
+    @Transactional
+    public MacBlacklistDto unblock(UUID id) {
         MacBlacklist entry = blacklistRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("MacBlacklist", "id", id));
         entry.setActive(false);
         log.info("Device MAC {} unblocked", entry.getMacAddress());
         MacBlacklist saved = blacklistRepository.save(entry);
+        if (entry.getMacAddress() != null) {
+            blacklistCache.remove(entry.getMacAddress().trim().toUpperCase());
+        }
         if (guestSessionService != null) {
             guestSessionService.releaseHardwareMacBlock(entry.getMacAddress());
         }

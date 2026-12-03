@@ -1,4 +1,5 @@
 package com.wificaptive.gateway.adapter;
+import java.util.UUID;
 
 import com.wificaptive.gateway.dto.GatewayAuthResult;
 import com.wificaptive.gateway.dto.GatewayRevokeResult;
@@ -56,12 +57,12 @@ public class DelegatingGatewayAdapter implements GatewayAdapter {
     }
 
     @Override
-    public GatewayAuthResult authorizeSession(Long sessionId, String macAddress, String ipAddress, Integer durationMinutes) {
+    public GatewayAuthResult authorizeSession(UUID sessionId, String macAddress, String ipAddress, Integer durationMinutes) {
         return getActiveDelegate().authorizeSession(sessionId, macAddress, ipAddress, durationMinutes);
     }
 
     @Override
-    public GatewayRevokeResult revokeSession(Long sessionId, String macAddress, String ipAddress, String gatewayReference) {
+    public GatewayRevokeResult revokeSession(UUID sessionId, String macAddress, String ipAddress, String gatewayReference) {
         return getActiveDelegate().revokeSession(sessionId, macAddress, ipAddress, gatewayReference);
     }
 

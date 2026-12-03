@@ -1,4 +1,5 @@
 package com.wificaptive.incidents.service;
+import java.util.UUID;
 
 import com.wificaptive.common.dto.PageResponse;
 import com.wificaptive.common.exception.ResourceNotFoundException;
@@ -73,7 +74,7 @@ public class IncidentTicketService {
     @Transactional(readOnly = true)
     public PageResponse<IncidentTicketDto> getTickets(String status, int page, int size) {
         PageRequest pr = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        java.util.Set<Long> scopedLocationIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedLocationIds() : null;
+        java.util.Set<UUID> scopedLocationIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedLocationIds() : null;
         boolean hasStatusFilter = status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status);
         Page<IncidentTicket> p;
 
@@ -93,11 +94,11 @@ public class IncidentTicketService {
             }
         }
 
-        Set<Long> pageLocIds = p.getContent().stream()
+        Set<UUID> pageLocIds = p.getContent().stream()
                 .map(IncidentTicket::getLocationId)
                 .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toSet());
-        Map<Long, String> locationNameMap = pageLocIds.isEmpty() ? Map.of() :
+        Map<UUID, String> locationNameMap = pageLocIds.isEmpty() ? Map.of() :
                 locationRepository.findAllById(pageLocIds).stream()
                         .collect(Collectors.toMap(WifiLocation::getId, WifiLocation::getName, (a, b) -> a));
 
@@ -108,7 +109,7 @@ public class IncidentTicketService {
     }
 
     @Transactional(readOnly = true)
-    public IncidentTicketDto getTicketById(Long id) {
+    public IncidentTicketDto getTicketById(UUID id) {
         IncidentTicket t = ticketRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("IncidentTicket not found with id: " + id));
         String locName = t.getLocationId() != null
@@ -186,7 +187,7 @@ public class IncidentTicketService {
         if (adminUserRepository == null) {
             return Collections.emptyList();
         }
-        Map<Long, String> unitNames = administrativeUnitRepository != null
+        Map<UUID, String> unitNames = administrativeUnitRepository != null
                 ? administrativeUnitRepository.findAll().stream()
                     .collect(Collectors.toMap(u -> u.getId(), u -> u.getName(), (a, b) -> a))
                 : Collections.emptyMap();
@@ -235,7 +236,7 @@ public class IncidentTicketService {
     }
 
     @Transactional
-    public IncidentTicketDto assignTicket(Long id, AssignIncidentRequest req, String actor) {
+    public IncidentTicketDto assignTicket(UUID id, AssignIncidentRequest req, String actor) {
         IncidentTicket t = ticketRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("IncidentTicket not found with id: " + id));
 
@@ -263,7 +264,7 @@ public class IncidentTicketService {
     }
 
     @Transactional
-    public IncidentTicketDto resolveTicket(Long id, ResolveIncidentRequest req, String actor) {
+    public IncidentTicketDto resolveTicket(UUID id, ResolveIncidentRequest req, String actor) {
         IncidentTicket t = ticketRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("IncidentTicket not found with id: " + id));
 
@@ -285,7 +286,7 @@ public class IncidentTicketService {
     }
 
     @Transactional
-    public IncidentTicketDto closeTicket(Long id, String note, String actor) {
+    public IncidentTicketDto closeTicket(UUID id, String note, String actor) {
         IncidentTicket t = ticketRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("IncidentTicket not found with id: " + id));
 
@@ -313,7 +314,7 @@ public class IncidentTicketService {
     }
 
     @Transactional
-    public IncidentTicketDto reopenTicket(Long id, String reason, String actor) {
+    public IncidentTicketDto reopenTicket(UUID id, String reason, String actor) {
         IncidentTicket t = ticketRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("IncidentTicket not found with id: " + id));
 
@@ -381,7 +382,7 @@ public class IncidentTicketService {
      * phải chờ cả điểm khôi phục như {@link #autoResolveRecoveredIncidents()}.
      */
     @Transactional
-    public int resolveDeviceRecoveredIncidents(Long deviceId, String note) {
+    public int resolveDeviceRecoveredIncidents(UUID deviceId, String note) {
         if (deviceId == null) return 0;
         List<IncidentTicket> open = ticketRepository.findByDeviceIdAndStatusIn(
                 deviceId, List.of("NEW", "ASSIGNED", "IN_PROGRESS"));
@@ -407,7 +408,7 @@ public class IncidentTicketService {
      * phiếu gắn deviceId = router GWN, phân biệt từng cổng theo tiêu đề có "LANx").
      */
     @Transactional
-    public int resolvePortRecoveredIncidents(Long gwnDeviceId, Long locationId, String port, String note) {
+    public int resolvePortRecoveredIncidents(UUID gwnDeviceId, UUID locationId, String port, String note) {
         List<String> openStatuses = List.of("NEW", "ASSIGNED", "IN_PROGRESS");
         List<IncidentTicket> candidates = gwnDeviceId != null
                 ? ticketRepository.findByDeviceIdAndStatusIn(gwnDeviceId, openStatuses)
@@ -451,7 +452,7 @@ public class IncidentTicketService {
             }
         }
 
-        Long locationId = location != null ? location.getId() : null;
+        UUID locationId = location != null ? location.getId() : null;
         String locationName = location != null ? location.getName() : "Điểm Wi-Fi Cộng đồng";
 
         String clientMac = StringUtils.hasText(req.getClientMac()) ? req.getClientMac().trim().toLowerCase() : null;
@@ -531,7 +532,7 @@ public class IncidentTicketService {
                 }
 
                 // Gán tất cả phản ánh chờ trong 30 phút vào phiếu sự cố này
-                Long ticketId = targetTicket.getId();
+                UUID ticketId = targetTicket.getId();
                 for (CitizenIssueReport r : pendingReports) {
                     r.setIncidentTicketId(ticketId);
                     r.setStatus("AGGREGATED_TO_INCIDENT");
@@ -548,7 +549,7 @@ public class IncidentTicketService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<CitizenReportDto> getCitizenReports(Long locationId, String status, int page, int size) {
+    public PageResponse<CitizenReportDto> getCitizenReports(UUID locationId, String status, int page, int size) {
         PageRequest pr = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<CitizenIssueReport> p;
         if (locationId != null) {
@@ -560,19 +561,19 @@ public class IncidentTicketService {
         }
 
         // Cache locations & tickets names to avoid N+1 queries
-        Set<Long> pageLocIds = p.getContent().stream()
+        Set<UUID> pageLocIds = p.getContent().stream()
                 .map(CitizenIssueReport::getLocationId)
                 .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toSet());
-        Map<Long, String> locationNameMap = pageLocIds.isEmpty() ? Map.of() :
+        Map<UUID, String> locationNameMap = pageLocIds.isEmpty() ? Map.of() :
                 locationRepository.findAllById(pageLocIds).stream()
                         .collect(Collectors.toMap(WifiLocation::getId, WifiLocation::getName, (a, b) -> a));
 
-        Set<Long> pageTicketIds = p.getContent().stream()
+        Set<UUID> pageTicketIds = p.getContent().stream()
                 .map(CitizenIssueReport::getIncidentTicketId)
                 .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toSet());
-        Map<Long, String> ticketCodeMap = pageTicketIds.isEmpty() ? Map.of() :
+        Map<UUID, String> ticketCodeMap = pageTicketIds.isEmpty() ? Map.of() :
                 ticketRepository.findAllById(pageTicketIds).stream()
                         .collect(Collectors.toMap(IncidentTicket::getId, IncidentTicket::getTicketCode, (a, b) -> a));
 
@@ -588,7 +589,7 @@ public class IncidentTicketService {
      * Ngăn chặn tạo phiếu trùng lặp nếu thiết bị hoặc địa điểm này đang có phiếu mở.
      */
     @Transactional
-    public IncidentTicketDto recordDeviceFailureIncident(Long locationId, Long deviceId, String deviceName, String macAddress, String reason) {
+    public IncidentTicketDto recordDeviceFailureIncident(UUID locationId, UUID deviceId, String deviceName, String macAddress, String reason) {
         List<String> openStatuses = List.of("NEW", "ASSIGNED", "IN_PROGRESS");
         if (deviceId != null) {
             List<IncidentTicket> existing = ticketRepository.findByDeviceIdAndStatusIn(deviceId, openStatuses);

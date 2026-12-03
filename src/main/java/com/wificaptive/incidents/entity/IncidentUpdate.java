@@ -1,6 +1,7 @@
 package com.wificaptive.incidents.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -8,11 +9,12 @@ import java.time.Instant;
 public class IncidentUpdate {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "ticket_id", nullable = false)
-    private Long ticketId;
+    private UUID ticketId;
 
     @Column(nullable = false, length = 100)
     private String actor;
@@ -28,7 +30,7 @@ public class IncidentUpdate {
 
     public IncidentUpdate() {}
 
-    public IncidentUpdate(Long ticketId, String actor, String action, String notes) {
+    public IncidentUpdate(UUID ticketId, String actor, String action, String notes) {
         this.ticketId = ticketId;
         this.actor = actor;
         this.action = action;
@@ -36,11 +38,11 @@ public class IncidentUpdate {
         this.createdAt = Instant.now();
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
-    public Long getTicketId() { return ticketId; }
-    public void setTicketId(Long ticketId) { this.ticketId = ticketId; }
+    public UUID getTicketId() { return ticketId; }
+    public void setTicketId(UUID ticketId) { this.ticketId = ticketId; }
 
     public String getActor() { return actor; }
     public void setActor(String actor) { this.actor = actor; }

@@ -1,4 +1,5 @@
 package com.wificaptive.sessions.service;
+import java.util.UUID;
 
 import com.wificaptive.audit.entity.AuditAction;
 import com.wificaptive.audit.service.AuditService;
@@ -81,7 +82,7 @@ public class GuestSessionService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<GuestSessionDto> getSessions(Long locationId, SessionStatus status, String search, Pageable pageable) {
+    public PageResponse<GuestSessionDto> getSessions(UUID locationId, SessionStatus status, String search, Pageable pageable) {
         String cleanSearch = (search != null && !search.trim().isEmpty()) ? search.trim() : null;
         Page<GuestSession> page;
         if (cleanSearch == null && locationId == null && status == null) {
@@ -93,7 +94,7 @@ public class GuestSessionService {
     }
 
     @Transactional(readOnly = true)
-    public GuestSessionDto getSessionById(Long id) {
+    public GuestSessionDto getSessionById(UUID id) {
         GuestSession session = sessionRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("GuestSession", "id", id));
         return GuestSessionDto.from(session);
@@ -107,7 +108,7 @@ public class GuestSessionService {
     }
 
     @Transactional
-    public GuestSessionDto revokeSession(Long id, String reason, String actorUsername) {
+    public GuestSessionDto revokeSession(UUID id, String reason, String actorUsername) {
         GuestSession session = sessionRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("GuestSession", "id", id));
 
@@ -291,7 +292,7 @@ public class GuestSessionService {
         }
 
         // Pre-load router networkId map ONCE instead of querying network_devices inside the per-session loop (eliminates N+1 SQL)
-        java.util.Map<Long, String> routerNetworkByLocation = buildRouterNetworkMap();
+        java.util.Map<UUID, String> routerNetworkByLocation = buildRouterNetworkMap();
 
         Set<String> meshLiveMacs = meshApMonitorService != null
                 ? meshApMonitorService.getLiveConnectedClientMacs()
@@ -336,7 +337,7 @@ public class GuestSessionService {
             }
 
             // 2. Truy vấn GWN Cloud /oapi/v1.0.0/client/info (tra networkId từ Map đã pre-load)
-            Long locId = session.getLocation() != null ? session.getLocation().getId() : null;
+            UUID locId = session.getLocation() != null ? session.getLocation().getId() : null;
             String routerNetworkId = locId != null ? routerNetworkByLocation.get(locId) : null;
             GwnClientLiveStatus live = StringUtils.hasText(routerNetworkId)
                     ? gwnCloudGatewayAdapter.fetchClientInfoFromCloud(session.getMacAddress(), routerNetworkId)
@@ -419,7 +420,7 @@ public class GuestSessionService {
                 Instant startedAt = expiredCandidate.getAuthorizedAt() != null
                         ? expiredCandidate.getAuthorizedAt()
                         : expiredCandidate.getCreatedAt();
-                Long candLocId = expiredCandidate.getLocation() != null ? expiredCandidate.getLocation().getId() : null;
+                UUID candLocId = expiredCandidate.getLocation() != null ? expiredCandidate.getLocation().getId() : null;
                 String routerNetworkId = candLocId != null ? routerNetworkByLocation.get(candLocId) : null;
                 GwnClientLiveStatus live = StringUtils.hasText(routerNetworkId)
                         ? gwnCloudGatewayAdapter.fetchClientInfoFromCloud(expiredCandidate.getMacAddress(), routerNetworkId)
@@ -721,8 +722,8 @@ public class GuestSessionService {
         }
     }
 
-    private java.util.Map<Long, String> buildRouterNetworkMap() {
-        java.util.Map<Long, String> map = new java.util.HashMap<>();
+    private java.util.Map<UUID, String> buildRouterNetworkMap() {
+        java.util.Map<UUID, String> map = new java.util.HashMap<>();
         if (networkDeviceRepository == null) {
             return map;
         }
@@ -730,7 +731,7 @@ public class GuestSessionService {
             List<com.wificaptive.devices.entity.NetworkDevice> routers = networkDeviceRepository.findRouters();
             if (routers != null) {
                 for (var r : routers) {
-                    Long locId = r.getLocationId();
+                    UUID locId = r.getLocationId();
                     if (locId != null && StringUtils.hasText(r.getGwnNetworkId())) {
                         if ("ONLINE".equalsIgnoreCase(r.getStatus())) {
                             map.put(locId, r.getGwnNetworkId());

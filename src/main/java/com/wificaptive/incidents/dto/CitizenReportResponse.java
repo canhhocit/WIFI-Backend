@@ -1,8 +1,10 @@
 package com.wificaptive.incidents.dto;
 
+import java.util.UUID;
+
 public class CitizenReportResponse {
 
-    private Long reportId;
+    private UUID reportId;
     private boolean incidentCreated;
     private String ticketCode;
     private String locationName;
@@ -10,7 +12,7 @@ public class CitizenReportResponse {
 
     public CitizenReportResponse() {}
 
-    public CitizenReportResponse(Long reportId, boolean incidentCreated, String ticketCode, String locationName, String message) {
+    public CitizenReportResponse(UUID reportId, boolean incidentCreated, String ticketCode, String locationName, String message) {
         this.reportId = reportId;
         this.incidentCreated = incidentCreated;
         this.ticketCode = ticketCode;
@@ -18,8 +20,8 @@ public class CitizenReportResponse {
         this.message = message;
     }
 
-    public Long getReportId() { return reportId; }
-    public void setReportId(Long reportId) { this.reportId = reportId; }
+    public UUID getReportId() { return reportId; }
+    public void setReportId(UUID reportId) { this.reportId = reportId; }
 
     public boolean isIncidentCreated() { return incidentCreated; }
     public void setIncidentCreated(boolean incidentCreated) { this.incidentCreated = incidentCreated; }

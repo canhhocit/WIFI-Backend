@@ -1,4 +1,5 @@
 package com.wificaptive.audit.dto;
+import java.util.UUID;
 
 import com.wificaptive.audit.entity.AuditAction;
 import com.wificaptive.audit.entity.AuditEvent;
@@ -6,7 +7,7 @@ import com.wificaptive.audit.entity.AuditEvent;
 import java.time.Instant;
 
 public class AuditEventDto {
-    private Long id;
+    private UUID id;
     private AuditAction action;
     private String actorUsername;
     private String clientIp;
@@ -31,11 +32,11 @@ public class AuditEventDto {
         return dto;
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 

@@ -1,4 +1,5 @@
 package com.wificaptive.locations.service;
+import java.util.UUID;
 
 import com.wificaptive.audit.entity.AuditAction;
 import com.wificaptive.audit.service.AuditService;
@@ -52,7 +53,7 @@ public class LocationService {
 
     @Transactional(readOnly = true)
     public PageResponse<LocationDto> getLocations(String query, Pageable pageable) {
-        java.util.Set<Long> scopedUnitIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedUnitIds() : null;
+        java.util.Set<UUID> scopedUnitIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedUnitIds() : null;
         Page<WifiLocation> page;
         if (scopedUnitIds != null) {
             if (scopedUnitIds.isEmpty()) {
@@ -71,9 +72,9 @@ public class LocationService {
             }
         }
 
-        List<Long> pageLocationIds = page.getContent().stream().map(WifiLocation::getId).toList();
+        List<UUID> pageLocationIds = page.getContent().stream().map(WifiLocation::getId).toList();
 
-        Map<Long, List<com.wificaptive.devices.entity.NetworkDevice>> devicesByLocation = new HashMap<>();
+        Map<UUID, List<com.wificaptive.devices.entity.NetworkDevice>> devicesByLocation = new HashMap<>();
         if (networkDeviceRepository != null && !pageLocationIds.isEmpty()) {
             for (com.wificaptive.devices.entity.NetworkDevice d : networkDeviceRepository.findByLocationIdIn(pageLocationIds)) {
                 if (d.getLocationId() != null) {
@@ -93,7 +94,7 @@ public class LocationService {
 
     @Transactional(readOnly = true)
     public List<LocationDto> getActiveLocations() {
-        java.util.Set<Long> scopedUnitIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedUnitIds() : null;
+        java.util.Set<UUID> scopedUnitIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedUnitIds() : null;
         List<WifiLocation> list;
         if (scopedUnitIds != null) {
             list = scopedUnitIds.isEmpty()
@@ -108,7 +109,7 @@ public class LocationService {
     }
 
     @Transactional(readOnly = true)
-    public LocationDto getLocationById(Long id) {
+    public LocationDto getLocationById(UUID id) {
         WifiLocation loc = locationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Location", "id", id));
         LocationDto dto = LocationDto.from(loc);
@@ -147,7 +148,7 @@ public class LocationService {
     }
 
     @Transactional(readOnly = true)
-    public WifiLocation findEntityById(Long id) {
+    public WifiLocation findEntityById(UUID id) {
         return locationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Location", "id", id));
     }
@@ -218,7 +219,7 @@ public class LocationService {
     }
 
     @Transactional
-    public LocationDto updateLocation(Long id, UpdateLocationRequest request, String actorUsername) {
+    public LocationDto updateLocation(UUID id, UpdateLocationRequest request, String actorUsername) {
         WifiLocation location = locationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Location", "id", id));
 
@@ -289,7 +290,7 @@ public class LocationService {
     }
 
     @Transactional
-    public void deleteLocation(Long id, String actorUsername) {
+    public void deleteLocation(UUID id, String actorUsername) {
         WifiLocation location = locationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Location", "id", id));
 

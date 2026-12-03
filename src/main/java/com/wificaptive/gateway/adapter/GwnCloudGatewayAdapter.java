@@ -104,7 +104,7 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
 
     @Override
     public GatewayAuthResult authorizeSession(
-            Long sessionId,
+            UUID sessionId,
             String macAddress,
             String ipAddress,
             Integer durationMinutes
@@ -117,7 +117,7 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
      * Nếu routerMacOverride/networkIdOverride trống -> tự fallback về cấu hình mặc định trong .env.
      */
     public GatewayAuthResult authorizeSessionForRouter(
-            Long sessionId,
+            UUID sessionId,
             String macAddress,
             String ipAddress,
             Integer durationMinutes,
@@ -190,7 +190,7 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
 
     @Override
     public GatewayRevokeResult revokeSession(
-            Long sessionId,
+            UUID sessionId,
             String macAddress,
             String ipAddress,
             String gatewayReference
@@ -202,7 +202,7 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
      * Thu hồi quyền truy cập Wi-Fi trên đúng Router GWN (MAC & networkId) gắn với Nhà văn hóa.
      */
     public GatewayRevokeResult revokeSessionForRouter(
-            Long sessionId,
+            UUID sessionId,
             String macAddress,
             String ipAddress,
             String gatewayReference,
@@ -901,7 +901,7 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
         return mac.toUpperCase();
     }
 
-    private void saveTransaction(Long sessionId, String operation, boolean success, Integer statusCode, String errorMsg, String rawResp, long elapsedMs) {
+    private void saveTransaction(UUID sessionId, String operation, boolean success, Integer statusCode, String errorMsg, String rawResp, long elapsedMs) {
         try {
             String compactRaw = success
                     ? (rawResp != null && rawResp.length() > 160 ? rawResp.substring(0, 160) : rawResp)

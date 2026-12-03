@@ -1,4 +1,5 @@
 package com.wificaptive.authentication.dto;
+import java.util.UUID;
 
 import com.wificaptive.authentication.entity.AdminRole;
 import jakarta.validation.constraints.Email;
@@ -26,7 +27,7 @@ public class CreateAdminUserRequest {
     @NotNull(message = "Vai trò không được để trống")
     private AdminRole role;
 
-    private Long adminUnitId;
+    private UUID adminUnitId;
     private String phoneNumber;
 
     public CreateAdminUserRequest() {
@@ -72,11 +73,11 @@ public class CreateAdminUserRequest {
         this.role = role;
     }
 
-    public Long getAdminUnitId() {
+    public UUID getAdminUnitId() {
         return adminUnitId;
     }
 
-    public void setAdminUnitId(Long adminUnitId) {
+    public void setAdminUnitId(UUID adminUnitId) {
         this.adminUnitId = adminUnitId;
     }
 

@@ -1,4 +1,5 @@
 package com.wificaptive.devices.mesh;
+import java.util.UUID;
 
 import com.wificaptive.common.lock.DistributedLockService;
 import com.wificaptive.devices.entity.NetworkDevice;
@@ -80,8 +81,8 @@ public class GwnPortIncidentScheduler {
                 boundPorts.add(d.getGwnLanPort().trim());
             }
         }
-        Long locationId = gwnRouter != null ? gwnRouter.getLocationId() : null;
-        Long gwnDeviceId = gwnRouter != null ? gwnRouter.getId() : null;
+        UUID locationId = gwnRouter != null ? gwnRouter.getLocationId() : null;
+        UUID gwnDeviceId = gwnRouter != null ? gwnRouter.getId() : null;
 
         for (Map.Entry<String, Boolean> e : ports.lanUpBySilk().entrySet()) {
             String port = e.getKey();
@@ -97,7 +98,7 @@ public class GwnPortIncidentScheduler {
         }
     }
 
-    private void openPortIncident(Long locationId, Long gwnDeviceId, String port) {
+    private void openPortIncident(UUID locationId, UUID gwnDeviceId, String port) {
         try {
             CreateIncidentRequest req = new CreateIncidentRequest();
             req.setLocationId(locationId);
@@ -116,7 +117,7 @@ public class GwnPortIncidentScheduler {
         }
     }
 
-    private void closePortIncident(Long locationId, Long gwnDeviceId, String port) {
+    private void closePortIncident(UUID locationId, UUID gwnDeviceId, String port) {
         try {
             int n = incidentService.resolvePortRecoveredIncidents(gwnDeviceId, locationId, port, null);
             if (n > 0) log.info("[AUTO RESOLVE] Cổng LAN{} UP trở lại -> tự đóng {} phiếu sự cố", port, n);

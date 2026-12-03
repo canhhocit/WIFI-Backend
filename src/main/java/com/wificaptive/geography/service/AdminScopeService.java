@@ -1,4 +1,5 @@
 package com.wificaptive.geography.service;
+import java.util.UUID;
 
 import com.wificaptive.authentication.entity.AdminRole;
 import com.wificaptive.authentication.entity.AdminUser;
@@ -44,11 +45,11 @@ public class AdminScopeService {
      * - Cấp 2 (Quận/Huyện): bao gồm Quận/Huyện đó và toàn bộ Phường/Xã (Cấp 3) trực thuộc
      * - Cấp 3 (Phường/Xã): chỉ gồm Phường/Xã đó
      */
-    public Set<Long> expandUnitAndDescendantIds(Long unitId) {
+    public Set<UUID> expandUnitAndDescendantIds(UUID unitId) {
         if (unitId == null) {
             return Set.of();
         }
-        Set<Long> ids = new LinkedHashSet<>();
+        Set<UUID> ids = new LinkedHashSet<>();
         ids.add(unitId);
 
         unitRepository.findById(unitId).ifPresent(unit -> {
@@ -80,7 +81,7 @@ public class AdminScopeService {
      * Trả về tập ID đơn vị hành chính mà cán bộ hiện tại được phép quản lý/truy cập.
      * Trả về {@code null} nếu cán bộ có quyền toàn thành phố (không giới hạn địa bàn).
      */
-    public Set<Long> getCurrentUserScopedUnitIds() {
+    public Set<UUID> getCurrentUserScopedUnitIds() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || !(auth.getPrincipal() instanceof UserPrincipal principal)) {
             return null;
@@ -96,7 +97,7 @@ public class AdminScopeService {
             return null;
         }
 
-        Long assignedUnitId = user.getAdminUnitId();
+        UUID assignedUnitId = user.getAdminUnitId();
         if (assignedUnitId == null) {
             return null;
         }
@@ -118,8 +119,8 @@ public class AdminScopeService {
      * Trả về tập ID điểm phát Wi-Fi thuộc phạm vi địa bàn của cán bộ hiện tại,
      * hoặc {@code null} nếu cán bộ có quyền toàn thành phố.
      */
-    public Set<Long> getCurrentUserScopedLocationIds() {
-        Set<Long> scopedUnitIds = getCurrentUserScopedUnitIds();
+    public Set<UUID> getCurrentUserScopedLocationIds() {
+        Set<UUID> scopedUnitIds = getCurrentUserScopedUnitIds();
         if (scopedUnitIds == null) {
             return null;
         }

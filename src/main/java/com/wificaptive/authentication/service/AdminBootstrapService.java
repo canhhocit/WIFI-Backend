@@ -1,4 +1,5 @@
 package com.wificaptive.authentication.service;
+import java.util.UUID;
 
 import com.wificaptive.authentication.entity.AdminRole;
 import com.wificaptive.authentication.entity.AdminUser;
@@ -59,15 +60,15 @@ public class AdminBootstrapService implements CommandLineRunner {
         bootstrapOrUpdateAccount("sotttt_admin", "password123", "sotttt@haiphong.gov.vn", "Cán bộ Sở KH&CN Hải Phòng", AdminRole.ROLE_SOTTTT_ADMIN, "0901234567", null);
 
         // 3. UBND Phường Hồng Bàng (hongbang_officer / password123)
-        Long hongBangUnitId = administrativeUnitRepository != null
-                ? administrativeUnitRepository.findByCode("HP_P_HONGBANG").map(u -> u.getId()).orElse(2L)
-                : 2L;
+        UUID hongBangUnitId = administrativeUnitRepository != null
+                ? administrativeUnitRepository.findByCode("HP_P_HONGBANG").map(u -> u.getId()).orElse(null)
+                : null;
         bootstrapOrUpdateAccount("hongbang_officer", "password123", "canbo.hongbang@haiphong.gov.vn", "Cán bộ UBND Phường Hồng Bàng", AdminRole.ROLE_COMMUNE_OFFICER, "0912345678", hongBangUnitId);
 
         // (Đã bỏ tài khoản Kỹ sư Viễn thông viettel_tech01 theo mô hình 3 cấp tài khoản)
     }
 
-    private void bootstrapOrUpdateAccount(String username, String rawPassword, String email, String fullName, AdminRole role, String phone, Long adminUnitId) {
+    private void bootstrapOrUpdateAccount(String username, String rawPassword, String email, String fullName, AdminRole role, String phone, UUID adminUnitId) {
         AdminUser user = adminUserRepository.findByUsername(username).orElse(null);
         if (user == null) {
             user = new AdminUser(

@@ -1,6 +1,7 @@
 package com.wificaptive.incidents.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -8,17 +9,18 @@ import java.time.Instant;
 public class IncidentTicket {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "ticket_code", nullable = false, unique = true, length = 50)
     private String ticketCode;
 
     @Column(name = "location_id")
-    private Long locationId;
+    private UUID locationId;
 
     @Column(name = "device_id")
-    private Long deviceId;
+    private UUID deviceId;
 
     @Column(name = "incident_type", nullable = false, length = 50)
     private String incidentType; // POWER_OUTAGE, FIBER_CUT, HARDWARE_FAULT, SYSTEM_DEGRADATION
@@ -69,17 +71,17 @@ public class IncidentTicket {
         updatedAt = Instant.now();
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
     public String getTicketCode() { return ticketCode; }
     public void setTicketCode(String ticketCode) { this.ticketCode = ticketCode; }
 
-    public Long getLocationId() { return locationId; }
-    public void setLocationId(Long locationId) { this.locationId = locationId; }
+    public UUID getLocationId() { return locationId; }
+    public void setLocationId(UUID locationId) { this.locationId = locationId; }
 
-    public Long getDeviceId() { return deviceId; }
-    public void setDeviceId(Long deviceId) { this.deviceId = deviceId; }
+    public UUID getDeviceId() { return deviceId; }
+    public void setDeviceId(UUID deviceId) { this.deviceId = deviceId; }
 
     public String getIncidentType() { return incidentType; }
     public void setIncidentType(String incidentType) { this.incidentType = incidentType; }

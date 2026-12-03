@@ -1,4 +1,5 @@
 package com.wificaptive.devices.controller;
+import java.util.UUID;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -35,14 +36,14 @@ public class DeviceController {
 
     /** Chi tiết thiết bị khách: lịch sử phiên cổng chào + câu trả lời khảo sát (gắn theo MAC). */
     @GetMapping("/{id}/detail")
-    public ApiResponse<java.util.Map<String, Object>> getDeviceDetail(@PathVariable Long id) {
+    public ApiResponse<java.util.Map<String, Object>> getDeviceDetail( UUID id) {
         return ApiResponse.ok(deviceService.getDeviceDetail(id));
     }
 
     @PreAuthorize("@rbac.hasPermission('DEVICES', 'EDIT')")
     @PatchMapping("/{id}/block")
     public ApiResponse<DeviceDto> toggleBlockDevice(
-            @PathVariable Long id,
+             UUID id,
             @RequestParam boolean blocked,
             @AuthenticationPrincipal UserPrincipal principal) {
         DeviceDto dto = deviceService.toggleBlockDevice(id, blocked, principal != null ? principal.getUsername() : "admin");

@@ -1,4 +1,5 @@
 package com.wificaptive.archive.repository;
+import java.util.UUID;
 
 import com.wificaptive.archive.entity.LogArchiveBatch;
 import org.springframework.data.domain.Page;
@@ -12,7 +13,7 @@ import java.time.Instant;
 import java.util.List;
 
 @Repository
-public interface LogArchiveBatchRepository extends JpaRepository<LogArchiveBatch, Long> {
+public interface LogArchiveBatchRepository extends JpaRepository<LogArchiveBatch, UUID> {
 
     @Query("SELECT b FROM LogArchiveBatch b WHERE " +
            "(:archiveType IS NULL OR b.archiveType = :archiveType) AND " +

@@ -1,4 +1,5 @@
 package com.wificaptive.surveys.service;
+import java.util.UUID;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -48,11 +49,11 @@ public class SurveyExcelService {
         try (XSSFWorkbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 
             // Build location cache for respondents
-            java.util.Set<Long> resLocIds = responses.stream()
+            java.util.Set<UUID> resLocIds = responses.stream()
                     .map(SurveyResponse::getLocationId)
                     .filter(java.util.Objects::nonNull)
                     .collect(java.util.stream.Collectors.toSet());
-            Map<Long, String> locationNameMap = resLocIds.isEmpty() ? Map.of() :
+            Map<UUID, String> locationNameMap = resLocIds.isEmpty() ? Map.of() :
                     locationRepository.findAllById(resLocIds).stream()
                             .collect(java.util.stream.Collectors.toMap(WifiLocation::getId, WifiLocation::getName, (a, b) -> a));
 
@@ -97,7 +98,7 @@ public class SurveyExcelService {
             createHeaderCell(headerRow, col++, "Điểm Nhà Văn Hóa", headerStyle);
             createHeaderCell(headerRow, col++, "Địa Chỉ MAC", headerStyle);
 
-            Map<Long, Integer> questionColMap = new HashMap<>();
+            Map<UUID, Integer> questionColMap = new HashMap<>();
             for (SurveyQuestion q : questions) {
                 questionColMap.put(q.getId(), col);
                 createHeaderCell(headerRow, col++, q.getQuestionText(), headerStyle);

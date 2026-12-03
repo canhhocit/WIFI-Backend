@@ -1,12 +1,13 @@
 package com.wificaptive.surveys.dto;
+import java.util.UUID;
 
 import com.wificaptive.surveys.entity.SurveyBranchingRule;
 
 public class SurveyBranchingRuleDto {
-    private Long id;
-    private Long questionId;
+    private UUID id;
+    private UUID questionId;
     private String conditionValue;
-    private Long nextQuestionId;
+    private UUID nextQuestionId;
     private boolean terminateSurvey;
 
     public static SurveyBranchingRuleDto from(SurveyBranchingRule r) {
@@ -19,14 +20,14 @@ public class SurveyBranchingRuleDto {
         return dto;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public Long getQuestionId() { return questionId; }
-    public void setQuestionId(Long questionId) { this.questionId = questionId; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
+    public UUID getQuestionId() { return questionId; }
+    public void setQuestionId(UUID questionId) { this.questionId = questionId; }
     public String getConditionValue() { return conditionValue; }
     public void setConditionValue(String conditionValue) { this.conditionValue = conditionValue; }
-    public Long getNextQuestionId() { return nextQuestionId; }
-    public void setNextQuestionId(Long nextQuestionId) { this.nextQuestionId = nextQuestionId; }
+    public UUID getNextQuestionId() { return nextQuestionId; }
+    public void setNextQuestionId(UUID nextQuestionId) { this.nextQuestionId = nextQuestionId; }
     public boolean isTerminateSurvey() { return terminateSurvey; }
     public void setTerminateSurvey(boolean terminateSurvey) { this.terminateSurvey = terminateSurvey; }
 }

@@ -1,9 +1,10 @@
 package com.wificaptive.settings.dto;
+import java.util.UUID;
 
 import com.wificaptive.settings.entity.RolePermission;
 
 public class RolePermissionDto {
-    private Long id;
+    private UUID id;
     private String roleName;
     private String moduleName;
     private boolean canView;
@@ -28,11 +29,11 @@ public class RolePermissionDto {
         return dto;
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 

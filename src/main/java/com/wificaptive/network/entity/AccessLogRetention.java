@@ -1,6 +1,7 @@
 package com.wificaptive.network.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -8,11 +9,12 @@ import java.time.Instant;
 public class AccessLogRetention {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "session_id")
-    private Long sessionId;
+    private UUID sessionId;
 
     @Column(name = "session_token", length = 100)
     private String sessionToken;
@@ -24,7 +26,7 @@ public class AccessLogRetention {
     private String clientIp;
 
     @Column(name = "location_id")
-    private Long locationId;
+    private UUID locationId;
 
     @Column(name = "location_name", length = 150)
     private String locationName;
@@ -58,11 +60,11 @@ public class AccessLogRetention {
 
     public AccessLogRetention() {}
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
-    public Long getSessionId() { return sessionId; }
-    public void setSessionId(Long sessionId) { this.sessionId = sessionId; }
+    public UUID getSessionId() { return sessionId; }
+    public void setSessionId(UUID sessionId) { this.sessionId = sessionId; }
 
     public String getSessionToken() { return sessionToken; }
     public void setSessionToken(String sessionToken) { this.sessionToken = sessionToken; }
@@ -73,8 +75,8 @@ public class AccessLogRetention {
     public String getClientIp() { return clientIp; }
     public void setClientIp(String clientIp) { this.clientIp = clientIp; }
 
-    public Long getLocationId() { return locationId; }
-    public void setLocationId(Long locationId) { this.locationId = locationId; }
+    public UUID getLocationId() { return locationId; }
+    public void setLocationId(UUID locationId) { this.locationId = locationId; }
 
     public String getLocationName() { return locationName; }
     public void setLocationName(String locationName) { this.locationName = locationName; }

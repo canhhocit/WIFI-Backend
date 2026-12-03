@@ -1,4 +1,5 @@
 package com.wificaptive.network.controller;
+import java.util.UUID;
 
 import com.wificaptive.common.dto.ApiResponse;
 import com.wificaptive.common.dto.PageResponse;
@@ -35,7 +36,7 @@ public class AccessLogRetentionController {
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<AccessLogRetentionDto>>> searchLogs(
             @RequestParam(required = false) String clientMac,
-            @RequestParam(required = false) Long locationId,
+            @RequestParam(required = false) UUID locationId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant endDate,
             @RequestParam(defaultValue = "AUTO") String source,

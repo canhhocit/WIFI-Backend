@@ -2,6 +2,7 @@ package com.wificaptive.archive.entity;
 
 import com.wificaptive.sessions.entity.SessionStatus;
 import jakarta.persistence.*;
+import java.util.UUID;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -17,14 +18,15 @@ import java.time.LocalDate;
 public class DailyLocationSessionStats {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "stat_date", nullable = false)
     private LocalDate statDate;
 
     @Column(name = "location_id", nullable = false)
-    private Long locationId;
+    private UUID locationId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
@@ -39,14 +41,14 @@ public class DailyLocationSessionStats {
     @Column(name = "archived_at", nullable = false)
     private Instant archivedAt = Instant.now();
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
     public LocalDate getStatDate() { return statDate; }
     public void setStatDate(LocalDate statDate) { this.statDate = statDate; }
 
-    public Long getLocationId() { return locationId; }
-    public void setLocationId(Long locationId) { this.locationId = locationId; }
+    public UUID getLocationId() { return locationId; }
+    public void setLocationId(UUID locationId) { this.locationId = locationId; }
 
     public SessionStatus getStatus() { return status; }
     public void setStatus(SessionStatus status) { this.status = status; }

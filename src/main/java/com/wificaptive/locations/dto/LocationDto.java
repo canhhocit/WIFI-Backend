@@ -1,10 +1,11 @@
 package com.wificaptive.locations.dto;
+import java.util.UUID;
 
 import com.wificaptive.locations.entity.WifiLocation;
 import java.time.Instant;
 
 public class LocationDto {
-    private Long id;
+    private UUID id;
     private String slug;
     private String name;
     private String address;
@@ -17,7 +18,7 @@ public class LocationDto {
     private String promoBannerUrl;
     private String backgroundImageUrl;
     private String promoActionUrl;
-    private Long adminUnitId;
+    private UUID adminUnitId;
     private String adminUnitName;
     private String locationCode;
     private Double latitude;
@@ -86,11 +87,11 @@ public class LocationDto {
         return dto;
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 
@@ -214,8 +215,8 @@ public class LocationDto {
         this.promoActionUrl = promoActionUrl;
     }
 
-    public Long getAdminUnitId() { return adminUnitId; }
-    public void setAdminUnitId(Long adminUnitId) { this.adminUnitId = adminUnitId; }
+    public UUID getAdminUnitId() { return adminUnitId; }
+    public void setAdminUnitId(UUID adminUnitId) { this.adminUnitId = adminUnitId; }
 
     public String getAdminUnitName() { return adminUnitName; }
     public void setAdminUnitName(String adminUnitName) { this.adminUnitName = adminUnitName; }

@@ -1,4 +1,5 @@
 package com.wificaptive.sessions.controller;
+import java.util.UUID;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -29,7 +30,7 @@ public class AdminSessionController {
 
     @GetMapping
     public ApiResponse<PageResponse<GuestSessionDto>> getSessions(
-            @RequestParam(required = false) Long locationId,
+            @RequestParam(required = false) UUID locationId,
             @RequestParam(required = false) SessionStatus status,
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
@@ -44,7 +45,7 @@ public class AdminSessionController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<GuestSessionDto> getSessionById(@PathVariable Long id) {
+    public ApiResponse<GuestSessionDto> getSessionById( UUID id) {
         return ApiResponse.ok(sessionService.getSessionById(id));
     }
 
@@ -59,8 +60,7 @@ public class AdminSessionController {
 
     @PreAuthorize("@rbac.hasPermission('LOCATIONS', 'EDIT')")
     @PostMapping("/{id}/revoke")
-    public ApiResponse<GuestSessionDto> revokeSession(
-            @PathVariable Long id,
+    public ApiResponse<GuestSessionDto> revokeSession( @PathVariable UUID id,
             @Valid @RequestBody RevokeSessionRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
         String actor = principal != null ? principal.getUsername() : "admin";

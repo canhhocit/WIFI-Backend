@@ -1,13 +1,14 @@
 package com.wificaptive.devices.dto;
+import java.util.UUID;
 
 public class AssignDeviceLocationRequest {
 
-    private Long locationId;
+    private UUID locationId;
     private String name;
     private String gwnNetworkId;
 
-    public Long getLocationId() { return locationId; }
-    public void setLocationId(Long locationId) { this.locationId = locationId; }
+    public UUID getLocationId() { return locationId; }
+    public void setLocationId(UUID locationId) { this.locationId = locationId; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }

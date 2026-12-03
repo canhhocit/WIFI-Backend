@@ -1,15 +1,16 @@
 package com.wificaptive.incidents.dto;
+import java.util.UUID;
 
 import com.wificaptive.incidents.entity.IncidentTicket;
 import java.time.Instant;
 import java.util.List;
 
 public class IncidentTicketDto {
-    private Long id;
+    private UUID id;
     private String ticketCode;
-    private Long locationId;
+    private UUID locationId;
     private String locationName;
-    private Long deviceId;
+    private UUID deviceId;
     private String incidentType;
     private String severity;
     private String status;
@@ -69,16 +70,16 @@ public class IncidentTicketDto {
         return dto;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
     public String getTicketCode() { return ticketCode; }
     public void setTicketCode(String ticketCode) { this.ticketCode = ticketCode; }
-    public Long getLocationId() { return locationId; }
-    public void setLocationId(Long locationId) { this.locationId = locationId; }
+    public UUID getLocationId() { return locationId; }
+    public void setLocationId(UUID locationId) { this.locationId = locationId; }
     public String getLocationName() { return locationName; }
     public void setLocationName(String locationName) { this.locationName = locationName; }
-    public Long getDeviceId() { return deviceId; }
-    public void setDeviceId(Long deviceId) { this.deviceId = deviceId; }
+    public UUID getDeviceId() { return deviceId; }
+    public void setDeviceId(UUID deviceId) { this.deviceId = deviceId; }
     public String getIncidentType() { return incidentType; }
     public void setIncidentType(String incidentType) { this.incidentType = incidentType; }
     public String getSeverity() { return severity; }

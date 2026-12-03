@@ -106,7 +106,7 @@ public class PortalPreviewTokenService {
 
         LocationDto location = safe.getLocation();
         if (location != null) {
-            location.setId(0L);
+            location.setId(null);
             location.setDescription(null);
             location.setAdminUnitId(null);
             location.setAdminUnitName(null);

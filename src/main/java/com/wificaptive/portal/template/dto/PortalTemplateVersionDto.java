@@ -1,11 +1,12 @@
 package com.wificaptive.portal.template.dto;
+import java.util.UUID;
 
 import com.wificaptive.portal.template.entity.PortalTemplateVersion;
 import java.time.Instant;
 
 public class PortalTemplateVersionDto {
-    private Long id;
-    private Long templateId;
+    private UUID id;
+    private UUID templateId;
     private Integer versionNumber;
     private String versionName;
     private String snapshotJson;
@@ -26,19 +27,19 @@ public class PortalTemplateVersionDto {
         return dto;
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 
-    public Long getTemplateId() {
+    public UUID getTemplateId() {
         return templateId;
     }
 
-    public void setTemplateId(Long templateId) {
+    public void setTemplateId(UUID templateId) {
         this.templateId = templateId;
     }
 

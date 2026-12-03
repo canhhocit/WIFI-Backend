@@ -1,4 +1,5 @@
 package com.wificaptive.campaigns.controller;
+import java.util.UUID;
 
 import com.wificaptive.campaigns.dto.ApproveCampaignRequest;
 import com.wificaptive.campaigns.dto.CampaignDto;
@@ -55,7 +56,7 @@ public class CampaignController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<CampaignDto> getCampaignById(@PathVariable Long id) {
+    public ApiResponse<CampaignDto> getCampaignById( UUID id) {
         return ApiResponse.ok(campaignService.getCampaignById(id));
     }
 
@@ -74,7 +75,7 @@ public class CampaignController {
     @PostMapping("/{id}/submit")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'EDIT') or @rbac.hasPermission('CAMPAIGNS', 'CREATE')")
     public ApiResponse<CampaignDto> submitForApproval(
-            @PathVariable Long id,
+             UUID id,
             Authentication auth) {
         String username = auth != null ? auth.getName() : "admin";
         CampaignDto dto = campaignService.submitForApproval(id, username);
@@ -86,7 +87,7 @@ public class CampaignController {
     @PostMapping("/{id}/approve")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'APPROVE')")
     public ApiResponse<CampaignDto> approveCampaign(
-            @PathVariable Long id,
+             UUID id,
             @RequestBody(required = false) ApproveCampaignRequest req,
             Authentication auth) {
         String username = auth != null ? auth.getName() : "approver";
@@ -99,7 +100,7 @@ public class CampaignController {
     @PostMapping("/{id}/reject")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'APPROVE')")
     public ApiResponse<CampaignDto> rejectCampaign(
-            @PathVariable Long id,
+             UUID id,
             @RequestBody(required = false) ApproveCampaignRequest req,
             Authentication auth) {
         String username = auth != null ? auth.getName() : "reviewer";
@@ -111,7 +112,7 @@ public class CampaignController {
     @PutMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'EDIT')")
     public ApiResponse<CampaignDto> updateCampaign(
-            @PathVariable Long id,
+             UUID id,
             @Valid @RequestBody CreateCampaignRequest req,
             Authentication auth) {
         String username = auth != null ? auth.getName() : "editor";
@@ -124,7 +125,7 @@ public class CampaignController {
     @DeleteMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'DELETE')")
     public ApiResponse<Void> deleteCampaign(
-            @PathVariable Long id,
+             UUID id,
             Authentication auth) {
         String username = auth != null ? auth.getName() : "admin";
         campaignService.deleteCampaign(id, username);

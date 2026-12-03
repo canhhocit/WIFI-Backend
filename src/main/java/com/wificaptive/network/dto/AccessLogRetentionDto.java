@@ -1,15 +1,16 @@
 package com.wificaptive.network.dto;
+import java.util.UUID;
 
 import com.wificaptive.network.entity.AccessLogRetention;
 import java.time.Instant;
 
 public record AccessLogRetentionDto(
-        Long id,
-        Long sessionId,
+        UUID id,
+        UUID sessionId,
         String sessionToken,
         String clientMac,
         String clientIp,
-        Long locationId,
+        UUID locationId,
         String locationName,
         String phoneNumber,
         Instant authenticatedAt,
@@ -23,12 +24,12 @@ public record AccessLogRetentionDto(
         String dataSource
 ) {
     public AccessLogRetentionDto(
-            Long id,
-            Long sessionId,
+            UUID id,
+            UUID sessionId,
             String sessionToken,
             String clientMac,
             String clientIp,
-            Long locationId,
+            UUID locationId,
             String locationName,
             String phoneNumber,
             Instant authenticatedAt,

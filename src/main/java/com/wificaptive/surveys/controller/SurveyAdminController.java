@@ -1,4 +1,5 @@
 package com.wificaptive.surveys.controller;
+import java.util.UUID;
 
 import com.wificaptive.common.dto.ApiResponse;
 import com.wificaptive.common.dto.PageResponse;
@@ -33,7 +34,7 @@ public class SurveyAdminController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<SurveyDto> getSurveyById(@PathVariable Long id) {
+    public ApiResponse<SurveyDto> getSurveyById( UUID id) {
         return ApiResponse.ok(surveyService.getSurveyWithDetails(id));
     }
 
@@ -45,33 +46,33 @@ public class SurveyAdminController {
 
     @GetMapping("/{id}/responses")
     public ApiResponse<PageResponse<SurveyResponseDto>> getSurveyResponses(
-            @PathVariable Long id,
-            @RequestParam(required = false) Long locationId,
+             UUID id,
+            @RequestParam(required = false) UUID locationId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.ok(surveyService.getResponses(id, locationId, page, size));
     }
 
     @GetMapping("/{id}/analytics")
-    public ApiResponse<SurveyAnalyticsDto> getSurveyAnalytics(@PathVariable Long id) {
+    public ApiResponse<SurveyAnalyticsDto> getSurveyAnalytics( UUID id) {
         return ApiResponse.ok(surveyService.getSurveyAnalytics(id));
     }
 
     @PatchMapping("/{id}/toggle")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'EDIT')")
-    public ApiResponse<SurveyDto> toggleSurvey(@PathVariable Long id) {
+    public ApiResponse<SurveyDto> toggleSurvey( UUID id) {
         return ApiResponse.ok("Chuyển trạng thái khảo sát thành công", surveyService.toggleSurvey(id));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'DELETE')")
-    public ApiResponse<Void> deleteSurvey(@PathVariable Long id) {
+    public ApiResponse<Void> deleteSurvey( UUID id) {
         surveyService.deleteSurvey(id);
         return ApiResponse.ok("Xóa bài khảo sát thành công", null);
     }
 
     @GetMapping("/{id}/export/excel")
-    public ResponseEntity<byte[]> exportResponsesExcel(@PathVariable Long id) {
+    public ResponseEntity<byte[]> exportResponsesExcel( UUID id) {
         byte[] excelBytes = surveyService.exportResponsesExcel(id);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Bao_cao_khao_sat_" + id + ".xlsx\"")
@@ -80,7 +81,7 @@ public class SurveyAdminController {
     }
 
     @GetMapping("/{id}/export/csv")
-    public ResponseEntity<byte[]> exportResponsesCsv(@PathVariable Long id) {
+    public ResponseEntity<byte[]> exportResponsesCsv( UUID id) {
         String csv = surveyService.exportResponsesCsv(id);
         byte[] csvBytes = ("\uFEFF" + csv).getBytes(java.nio.charset.StandardCharsets.UTF_8);
         return ResponseEntity.ok()

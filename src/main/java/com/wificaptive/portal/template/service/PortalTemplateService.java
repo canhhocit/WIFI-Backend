@@ -1,4 +1,5 @@
 package com.wificaptive.portal.template.service;
+import java.util.UUID;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wificaptive.common.exception.ResourceNotFoundException;
@@ -100,7 +101,7 @@ public class PortalTemplateService {
     }
 
     @Transactional(readOnly = true)
-    public List<PortalTemplateVersionDto> getTemplateVersions(Long templateId) {
+    public List<PortalTemplateVersionDto> getTemplateVersions(UUID templateId) {
         return versionRepository.findByTemplateIdOrderByVersionNumberDesc(templateId).stream()
                 .map(PortalTemplateVersionDto::from)
                 .collect(Collectors.toList());
@@ -110,7 +111,7 @@ public class PortalTemplateService {
      * Khôi phục template về nguyên vẹn một phiên bản lịch sử.
      */
     @Transactional
-    public PortalTemplateDto rollbackToVersion(Long templateId, Integer versionNumber) {
+    public PortalTemplateDto rollbackToVersion(UUID templateId, Integer versionNumber) {
         PortalTemplate t = repository.findById(templateId)
                 .orElseThrow(() -> new ResourceNotFoundException("PortalTemplate not found with id: " + templateId));
 

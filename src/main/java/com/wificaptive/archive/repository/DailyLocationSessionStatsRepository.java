@@ -1,4 +1,5 @@
 package com.wificaptive.archive.repository;
+import java.util.UUID;
 
 import com.wificaptive.archive.entity.DailyLocationSessionStats;
 import com.wificaptive.sessions.entity.SessionStatus;
@@ -12,10 +13,10 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface DailyLocationSessionStatsRepository extends JpaRepository<DailyLocationSessionStats, Long> {
+public interface DailyLocationSessionStatsRepository extends JpaRepository<DailyLocationSessionStats, UUID> {
 
     Optional<DailyLocationSessionStats> findByStatDateAndLocationIdAndStatus(
-            LocalDate statDate, Long locationId, SessionStatus status
+            LocalDate statDate, UUID locationId, SessionStatus status
     );
 
     @Query("SELECT COALESCE(SUM(d.sessionCount), 0) FROM DailyLocationSessionStats d WHERE d.statDate >= :startDate AND d.statDate <= :endDate")

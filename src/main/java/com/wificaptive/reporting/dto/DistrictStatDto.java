@@ -1,7 +1,9 @@
 package com.wificaptive.reporting.dto;
 
+import java.util.UUID;
+
 public record DistrictStatDto(
-        Long districtId,
+        UUID districtId,
         String districtName,
         int totalLocations,
         int onlineLocations,
@@ -11,4 +13,3 @@ public record DistrictStatDto(
         int totalIncidents,
         double slaCompliancePercent
 ) {}
-

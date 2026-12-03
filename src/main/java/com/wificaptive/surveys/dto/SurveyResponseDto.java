@@ -1,12 +1,13 @@
 package com.wificaptive.surveys.dto;
+import java.util.UUID;
 
 import com.wificaptive.surveys.entity.SurveyResponse;
 import java.time.Instant;
 
 public class SurveyResponseDto {
-    private Long id;
-    private Long surveyId;
-    private Long locationId;
+    private UUID id;
+    private UUID surveyId;
+    private UUID locationId;
     private String locationName;
     private String clientMac;
     private String answersJson;
@@ -23,12 +24,12 @@ public class SurveyResponseDto {
         return dto;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public Long getSurveyId() { return surveyId; }
-    public void setSurveyId(Long surveyId) { this.surveyId = surveyId; }
-    public Long getLocationId() { return locationId; }
-    public void setLocationId(Long locationId) { this.locationId = locationId; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
+    public UUID getSurveyId() { return surveyId; }
+    public void setSurveyId(UUID surveyId) { this.surveyId = surveyId; }
+    public UUID getLocationId() { return locationId; }
+    public void setLocationId(UUID locationId) { this.locationId = locationId; }
     public String getLocationName() { return locationName; }
     public void setLocationName(String locationName) { this.locationName = locationName; }
     public String getClientMac() { return clientMac; }

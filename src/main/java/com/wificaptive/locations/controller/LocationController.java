@@ -1,4 +1,5 @@
 package com.wificaptive.locations.controller;
+import java.util.UUID;
 
 import com.wificaptive.common.dto.ApiResponse;
 import com.wificaptive.common.dto.PageResponse;
@@ -56,7 +57,7 @@ public class LocationController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<LocationDto> getLocationById(@PathVariable Long id) {
+    public ApiResponse<LocationDto> getLocationById( UUID id) {
         return ApiResponse.ok(locationService.getLocationById(id));
     }
 
@@ -71,8 +72,7 @@ public class LocationController {
 
     @PutMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('LOCATIONS', 'EDIT')")
-    public ApiResponse<LocationDto> updateLocation(
-            @PathVariable Long id,
+    public ApiResponse<LocationDto> updateLocation( @PathVariable UUID id,
             @Valid @RequestBody UpdateLocationRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
         LocationDto updated = locationService.updateLocation(id, request, principal != null ? principal.getUsername() : "admin");
@@ -81,8 +81,7 @@ public class LocationController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('LOCATIONS', 'DELETE')")
-    public ApiResponse<Void> deleteLocation(
-            @PathVariable Long id,
+    public ApiResponse<Void> deleteLocation( @PathVariable UUID id,
             @AuthenticationPrincipal UserPrincipal principal) {
         locationService.deleteLocation(id, principal != null ? principal.getUsername() : "admin");
         return ApiResponse.ok("Location deleted successfully", null);

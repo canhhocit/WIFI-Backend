@@ -1,4 +1,5 @@
 package com.wificaptive.campaigns.dto;
+import java.util.UUID;
 
 import com.wificaptive.campaigns.entity.Campaign;
 import java.time.Instant;
@@ -6,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class CampaignDto {
-    private Long id;
+    private UUID id;
     private String title;
     private String description;
     private String bannerUrl;
@@ -90,8 +91,8 @@ public class CampaignDto {
         return dto;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
     public String getDescription() { return description; }

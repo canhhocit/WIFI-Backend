@@ -1,4 +1,5 @@
 package com.wificaptive.campaigns.service;
+import java.util.UUID;
 
 import com.wificaptive.campaigns.dto.ApproveCampaignRequest;
 import com.wificaptive.campaigns.dto.CampaignDto;
@@ -22,15 +23,22 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class CampaignService {
 
     private static final Logger log = LoggerFactory.getLogger(CampaignService.class);
+    private static final long ACTIVE_CAMPAIGNS_CACHE_TTL_SECONDS = 60L;
+
+    private record CachedCampaignList(List<Campaign> campaigns, Instant expiresAt) {}
 
     private final CampaignRepository campaignRepository;
     private final CampaignApprovalRepository approvalRepository;
     private final SurveyRepository surveyRepository;
+    private volatile CachedCampaignList activeCampaignsCache;
+    private final Map<UUID, List<UUID>> adminUnitHierarchyCache = new ConcurrentHashMap<>();
 
     public CampaignService(CampaignRepository campaignRepository,
                            CampaignApprovalRepository approvalRepository,
@@ -53,7 +61,7 @@ public class CampaignService {
     }
 
     @Transactional(readOnly = true)
-    public CampaignDto getCampaignById(Long id) {
+    public CampaignDto getCampaignById(UUID id) {
         Campaign campaign = campaignRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Campaign not found with id: " + id));
         return CampaignDto.from(campaign);
@@ -84,7 +92,7 @@ public class CampaignService {
     }
 
     @Transactional
-    public CampaignDto submitForApproval(Long id, String username) {
+    public CampaignDto submitForApproval(UUID id, String username) {
         Campaign c = campaignRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Campaign not found with id: " + id));
 
@@ -95,6 +103,7 @@ public class CampaignService {
         c.setStatus("PENDING_APPROVAL");
         c.setRejectReason(null);
         Campaign saved = campaignRepository.save(c);
+        invalidateCampaignCache();
 
         approvalRepository.save(new CampaignApproval(
                 saved.getId(),
@@ -108,7 +117,7 @@ public class CampaignService {
     }
 
     @Transactional
-    public CampaignDto approveCampaign(Long id, ApproveCampaignRequest req, String approver) {
+    public CampaignDto approveCampaign(UUID id, ApproveCampaignRequest req, String approver) {
         Campaign c = campaignRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Campaign not found with id: " + id));
 
@@ -120,6 +129,7 @@ public class CampaignService {
         c.setApprovedBy(approver != null ? approver : "approver");
         c.setApprovedAt(Instant.now());
         Campaign saved = campaignRepository.save(c);
+        invalidateCampaignCache();
 
         approvalRepository.save(new CampaignApproval(
                 saved.getId(),
@@ -133,7 +143,7 @@ public class CampaignService {
     }
 
     @Transactional
-    public CampaignDto rejectCampaign(Long id, ApproveCampaignRequest req, String rejector) {
+    public CampaignDto rejectCampaign(UUID id, ApproveCampaignRequest req, String rejector) {
         Campaign c = campaignRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Campaign not found with id: " + id));
 
@@ -145,6 +155,7 @@ public class CampaignService {
         c.setStatus("REJECTED");
         c.setRejectReason(reason);
         Campaign saved = campaignRepository.save(c);
+        invalidateCampaignCache();
 
         approvalRepository.save(new CampaignApproval(
                 saved.getId(),
@@ -158,7 +169,7 @@ public class CampaignService {
     }
 
     @Transactional
-    public CampaignDto updateCampaign(Long id, CreateCampaignRequest req, String username) {
+    public CampaignDto updateCampaign(UUID id, CreateCampaignRequest req, String username) {
         Campaign c = campaignRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Campaign not found with id: " + id));
 
@@ -178,12 +189,13 @@ public class CampaignService {
         c.setUpdatedAt(Instant.now());
 
         Campaign saved = campaignRepository.save(c);
+        invalidateCampaignCache();
         log.info("Campaign id {} updated by {}", id, username);
         return CampaignDto.from(saved);
     }
 
     @Transactional
-    public void deleteCampaign(Long id, String username) {
+    public void deleteCampaign(UUID id, String username) {
         Campaign c = campaignRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Campaign not found with id: " + id));
 
@@ -202,13 +214,31 @@ public class CampaignService {
 
         // 3. Delete campaign
         campaignRepository.delete(c);
+        invalidateCampaignCache();
         log.info("Campaign id {} deleted by {}", id, username);
     }
 
-    @Transactional(readOnly = true)
-    public Campaign getActiveCampaignForLocation(Long locationId, Long adminUnitId) {
+    public void invalidateCampaignCache() {
+        activeCampaignsCache = null;
+    }
+
+    private List<Campaign> getCachedActiveApprovedCampaigns(Instant now) {
+        CachedCampaignList cached = activeCampaignsCache;
+        if (cached != null && cached.expiresAt().isAfter(now)) {
+            return cached.campaigns();
+        }
+        List<Campaign> loaded = campaignRepository.findActiveApprovedCampaigns(now);
+        activeCampaignsCache = new CachedCampaignList(loaded, now.plusSeconds(ACTIVE_CAMPAIGNS_CACHE_TTL_SECONDS));
+        return loaded;
+    }
+
+    // No @Transactional here: fast-path is 100% in-memory (activeCampaignsCache + adminUnitHierarchyCache).
+    // On cache miss, getCachedActiveApprovedCampaigns() calls the repository which opens its own implicit
+    // read transaction; wrapping the whole method with @Transactional(readOnly=true) would borrow a Hikari
+    // connection even on HIT, adding latency at high CCU for zero benefit.
+    public Campaign getActiveCampaignForLocation(UUID locationId, UUID adminUnitId) {
         Instant now = Instant.now();
-        List<Campaign> approved = campaignRepository.findActiveApprovedCampaigns(now);
+        List<Campaign> approved = getCachedActiveApprovedCampaigns(now);
 
         // Step 1: Look for exact location target (highest specificity, ordered by priority ASC: P1 > P2...)
         if (locationId != null) {
@@ -221,8 +251,8 @@ public class CampaignService {
 
         // Step 2: Look for administrative unit target across 3 tiers (Cấp 3 Phường/Xã -> Cấp 2 Quận/Huyện -> Cấp 1 Thành phố)
         if (adminUnitId != null) {
-            java.util.List<Long> unitHierarchy = resolveUnitAndAncestorIds(adminUnitId);
-            for (Long targetUnitId : unitHierarchy) {
+            java.util.List<UUID> unitHierarchy = resolveUnitAndAncestorIds(adminUnitId);
+            for (UUID targetUnitId : unitHierarchy) {
                 for (Campaign c : approved) {
                     if (targetUnitId.equals(c.getTargetAdminUnitId()) && c.getTargetLocationId() == null) {
                         return c;
@@ -248,15 +278,19 @@ public class CampaignService {
         this.administrativeUnitRepository = administrativeUnitRepository;
     }
 
-    private java.util.List<Long> resolveUnitAndAncestorIds(Long adminUnitId) {
-        java.util.List<Long> chain = new java.util.ArrayList<>();
+    private java.util.List<UUID> resolveUnitAndAncestorIds(UUID adminUnitId) {
+        List<UUID> cached = adminUnitHierarchyCache.get(adminUnitId);
+        if (cached != null) {
+            return cached;
+        }
+        java.util.List<UUID> chain = new java.util.ArrayList<>();
         chain.add(adminUnitId);
         if (administrativeUnitRepository != null) {
             com.wificaptive.geography.entity.AdministrativeUnit current =
                     administrativeUnitRepository.findById(adminUnitId).orElse(null);
             int depth = 0;
             while (current != null && current.getParent() != null && depth < 5) {
-                Long parentId = current.getParent().getId();
+                UUID parentId = current.getParent().getId();
                 if (parentId != null && !chain.contains(parentId)) {
                     chain.add(parentId);
                 }
@@ -264,7 +298,12 @@ public class CampaignService {
                 depth++;
             }
         }
-        return chain;
+        List<UUID> immutableChain = List.copyOf(chain);
+        if (adminUnitHierarchyCache.size() > 5000) {
+            adminUnitHierarchyCache.clear();
+        }
+        adminUnitHierarchyCache.put(adminUnitId, immutableChain);
+        return immutableChain;
     }
 
     private void applyMediaAndGallery(Campaign c, CreateCampaignRequest req) {

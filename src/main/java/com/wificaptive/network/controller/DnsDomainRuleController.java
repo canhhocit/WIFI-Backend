@@ -1,4 +1,5 @@
 package com.wificaptive.network.controller;
+import java.util.UUID;
 
 import com.wificaptive.common.dto.ApiResponse;
 import com.wificaptive.common.dto.PageResponse;
@@ -66,8 +67,7 @@ public class DnsDomainRuleController {
 
     @PutMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'EDIT')")
-    public ResponseEntity<ApiResponse<DnsDomainRuleDto>> updateRule(
-            @PathVariable Long id,
+    public ResponseEntity<ApiResponse<DnsDomainRuleDto>> updateRule( @PathVariable UUID id,
             @Valid @RequestBody CreateDnsDomainRuleRequest request,
             @AuthenticationPrincipal UserDetails principal
     ) {
@@ -78,8 +78,7 @@ public class DnsDomainRuleController {
 
     @PatchMapping("/{id}/toggle")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'EDIT')")
-    public ResponseEntity<ApiResponse<DnsDomainRuleDto>> toggleRule(
-            @PathVariable Long id,
+    public ResponseEntity<ApiResponse<DnsDomainRuleDto>> toggleRule( @PathVariable UUID id,
             @AuthenticationPrincipal UserDetails principal
     ) {
         String username = principal != null ? principal.getUsername() : "SYSTEM";
@@ -89,8 +88,7 @@ public class DnsDomainRuleController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'DELETE')")
-    public ResponseEntity<ApiResponse<Void>> deleteRule(
-            @PathVariable Long id,
+    public ResponseEntity<ApiResponse<Void>> deleteRule( @PathVariable UUID id,
             @AuthenticationPrincipal UserDetails principal
     ) {
         String username = principal != null ? principal.getUsername() : "SYSTEM";

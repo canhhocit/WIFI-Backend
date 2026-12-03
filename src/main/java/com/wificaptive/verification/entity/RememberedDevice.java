@@ -1,6 +1,7 @@
 package com.wificaptive.verification.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -8,8 +9,9 @@ import java.time.Instant;
 public class RememberedDevice {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "client_mac", nullable = false, unique = true, length = 50)
     private String clientMac;
@@ -31,8 +33,8 @@ public class RememberedDevice {
 
     public RememberedDevice() {}
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
     public String getClientMac() { return clientMac; }
     public void setClientMac(String clientMac) { this.clientMac = clientMac; }

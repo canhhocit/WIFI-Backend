@@ -1,14 +1,15 @@
 package com.wificaptive.gis.dto;
+import java.util.UUID;
 
 public class GisLocationPinDto {
-    private Long id;
+    private UUID id;
     private String slug;
     private String name;
     private String locationCode;
     private String address;
     private Double latitude;
     private Double longitude;
-    private Long adminUnitId;
+    private UUID adminUnitId;
     private String adminUnitName;
     private String districtName;
     private boolean active;
@@ -21,8 +22,8 @@ public class GisLocationPinDto {
     private boolean hasGwnRouter;
     private int openIncidentsCount;
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
     public String getSlug() { return slug; }
     public void setSlug(String slug) { this.slug = slug; }
     public String getName() { return name; }
@@ -35,8 +36,8 @@ public class GisLocationPinDto {
     public void setLatitude(Double latitude) { this.latitude = latitude; }
     public Double getLongitude() { return longitude; }
     public void setLongitude(Double longitude) { this.longitude = longitude; }
-    public Long getAdminUnitId() { return adminUnitId; }
-    public void setAdminUnitId(Long adminUnitId) { this.adminUnitId = adminUnitId; }
+    public UUID getAdminUnitId() { return adminUnitId; }
+    public void setAdminUnitId(UUID adminUnitId) { this.adminUnitId = adminUnitId; }
     public String getAdminUnitName() { return adminUnitName; }
     public void setAdminUnitName(String adminUnitName) { this.adminUnitName = adminUnitName; }
     public String getDistrictName() { return districtName; }

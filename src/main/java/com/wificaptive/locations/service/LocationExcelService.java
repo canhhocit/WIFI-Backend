@@ -1,4 +1,5 @@
 package com.wificaptive.locations.service;
+import java.util.UUID;
 
 import com.wificaptive.audit.entity.AuditAction;
 import com.wificaptive.audit.service.AuditService;
@@ -139,7 +140,7 @@ public class LocationExcelService {
                 }
 
                 // Criteria 3: Administrative Unit Integrity (2-tier: Thành phố -> Phường/Xã/Đặc khu)
-                Set<Long> scopedUnitIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedUnitIds() : null;
+                Set<UUID> scopedUnitIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedUnitIds() : null;
                 if (adminUnitCode != null && !adminUnitCode.isBlank()) {
                     Optional<AdministrativeUnit> unitOpt = adminUnitRepository.findByCode(adminUnitCode.trim().toUpperCase());
                     if (unitOpt.isEmpty()) {
@@ -368,7 +369,7 @@ public class LocationExcelService {
 
     @Transactional(readOnly = true)
     public byte[] exportAllLocations() {
-        Set<Long> scopedUnitIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedUnitIds() : null;
+        Set<UUID> scopedUnitIds = adminScopeService != null ? adminScopeService.getCurrentUserScopedUnitIds() : null;
         List<WifiLocation> locations;
         if (scopedUnitIds != null) {
             locations = scopedUnitIds.isEmpty()

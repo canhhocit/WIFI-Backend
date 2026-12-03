@@ -1,4 +1,5 @@
 package com.wificaptive.authentication.dto;
+import java.util.UUID;
 
 import com.wificaptive.authentication.entity.AdminRole;
 import com.wificaptive.authentication.entity.AdminUser;
@@ -6,13 +7,13 @@ import com.wificaptive.authentication.entity.AdminUser;
 import java.time.Instant;
 
 public class AdminUserDto {
-    private Long id;
+    private UUID id;
     private String username;
     private String email;
     private String fullName;
     private AdminRole role;
     private boolean enabled;
-    private Long adminUnitId;
+    private UUID adminUnitId;
     private String adminUnitName;
     private String phoneNumber;
     private int failedLoginAttempts;
@@ -46,11 +47,11 @@ public class AdminUserDto {
         return dto;
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 
@@ -94,11 +95,11 @@ public class AdminUserDto {
         this.enabled = enabled;
     }
 
-    public Long getAdminUnitId() {
+    public UUID getAdminUnitId() {
         return adminUnitId;
     }
 
-    public void setAdminUnitId(Long adminUnitId) {
+    public void setAdminUnitId(UUID adminUnitId) {
         this.adminUnitId = adminUnitId;
     }
 

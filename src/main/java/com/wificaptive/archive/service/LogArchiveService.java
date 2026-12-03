@@ -1,4 +1,5 @@
 package com.wificaptive.archive.service;
+import java.util.UUID;
 
 import com.wificaptive.archive.config.LogArchiveProperties;
 import com.wificaptive.archive.dto.ArchiveConfigDto;
@@ -276,7 +277,7 @@ public class LogArchiveService {
         return batchRepository.searchBatches(cleanType, cleanStatus, pageable).map(LogArchiveBatchDto::from);
     }
 
-    public LogArchiveBatch getBatchForDownload(Long id) {
+    public LogArchiveBatch getBatchForDownload(UUID id) {
         return batchRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("LogArchiveBatch", "id", id));
     }
@@ -408,11 +409,11 @@ public class LogArchiveService {
         Path tempZip = null;
         try {
             tempZip = Files.createTempFile("archive_access_logs_", ".zip");
-            long lastId = 0L;
+            Instant lastCreatedAt = java.time.Instant.EPOCH;
             long count = 0L;
             Instant minTs = null;
             Instant maxTs = null;
-            List<Long> archivedIds = new ArrayList<>();
+            List<UUID> archivedIds = new java.util.ArrayList<>();
 
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             try (ZipOutputStream zos = new ZipOutputStream(new DigestOutputStream(Files.newOutputStream(tempZip), digest));
@@ -422,7 +423,7 @@ public class LogArchiveService {
                 writer.write("id,session_id,session_token,client_mac,client_ip,location_id,location_name,phone_number,authenticated_at,disconnected_at,duration_seconds,bytes_in,bytes_out,termination_reason,retained_until,created_at\n");
 
                 while (true) {
-                    List<AccessLogRetention> chunk = accessLogRepository.findArchiveChunk(cutoff, lastId, PageRequest.of(0, batchSize));
+                    List<AccessLogRetention> chunk = accessLogRepository.findArchiveChunk(cutoff, lastCreatedAt, PageRequest.of(0, batchSize));
                     if (chunk.isEmpty()) break;
                     if (openSearchLogService != null && openSearchLogService.isEnabled()) {
                         try {
@@ -432,7 +433,7 @@ public class LogArchiveService {
                         }
                     }
                     for (AccessLogRetention row : chunk) {
-                        lastId = row.getId();
+                        lastCreatedAt = row.getAuthenticatedAt();
                         archivedIds.add(row.getId());
                         count++;
                         minTs = minInstant(minTs, row.getAuthenticatedAt());
@@ -480,11 +481,11 @@ public class LogArchiveService {
         Path tempZip = null;
         try {
             tempZip = Files.createTempFile("archive_gateway_tx_", ".zip");
-            long lastId = 0L;
+            Instant lastCreatedAt = java.time.Instant.EPOCH;
             long count = 0L;
             Instant minTs = null;
             Instant maxTs = null;
-            List<Long> archivedIds = new ArrayList<>();
+            List<UUID> archivedIds = new java.util.ArrayList<>();
 
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             try (ZipOutputStream zos = new ZipOutputStream(new DigestOutputStream(Files.newOutputStream(tempZip), digest));
@@ -494,10 +495,10 @@ public class LogArchiveService {
                 writer.write("id,session_id,operation,adapter_type,is_simulated,success,status_code,error_message,execution_time_ms,created_at,raw_response\n");
 
                 while (true) {
-                    List<GatewayTransaction> chunk = gatewayTxRepository.findArchiveChunk(cutoff, lastId, PageRequest.of(0, batchSize));
+                    List<GatewayTransaction> chunk = gatewayTxRepository.findArchiveChunk(cutoff, lastCreatedAt, PageRequest.of(0, batchSize));
                     if (chunk.isEmpty()) break;
                     for (GatewayTransaction row : chunk) {
-                        lastId = row.getId();
+                        lastCreatedAt = row.getCreatedAt();
                         archivedIds.add(row.getId());
                         count++;
                         minTs = minInstant(minTs, row.getCreatedAt());
@@ -543,11 +544,11 @@ public class LogArchiveService {
         Path tempZip = null;
         try {
             tempZip = Files.createTempFile("archive_audit_events_", ".zip");
-            long lastId = 0L;
+            Instant lastCreatedAt = java.time.Instant.EPOCH;
             long count = 0L;
             Instant minTs = null;
             Instant maxTs = null;
-            List<Long> archivedIds = new ArrayList<>();
+            List<UUID> archivedIds = new java.util.ArrayList<>();
 
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             try (ZipOutputStream zos = new ZipOutputStream(new DigestOutputStream(Files.newOutputStream(tempZip), digest));
@@ -557,10 +558,10 @@ public class LogArchiveService {
                 writer.write("id,action,actor_username,client_ip,target_type,target_id,details,created_at\n");
 
                 while (true) {
-                    List<AuditEvent> chunk = auditEventRepository.findArchiveChunk(cutoff, lastId, PageRequest.of(0, batchSize));
+                    List<AuditEvent> chunk = auditEventRepository.findArchiveChunk(cutoff, lastCreatedAt, PageRequest.of(0, batchSize));
                     if (chunk.isEmpty()) break;
                     for (AuditEvent row : chunk) {
-                        lastId = row.getId();
+                        lastCreatedAt = row.getCreatedAt();
                         archivedIds.add(row.getId());
                         count++;
                         minTs = minInstant(minTs, row.getCreatedAt());
@@ -597,7 +598,7 @@ public class LogArchiveService {
         }
     }
 
-    private record StatsKey(LocalDate date, Long locationId, SessionStatus status) {}
+    private record StatsKey(LocalDate date, UUID locationId, SessionStatus status) {}
 
     private static class StatsDelta {
         long count = 0L;
@@ -613,11 +614,11 @@ public class LogArchiveService {
         Path tempZip = null;
         try {
             tempZip = Files.createTempFile("archive_guest_sessions_", ".zip");
-            long lastId = 0L;
+            Instant lastCreatedAt = java.time.Instant.EPOCH;
             long count = 0L;
             Instant minTs = null;
             Instant maxTs = null;
-            List<Long> archivedIds = new ArrayList<>();
+            List<UUID> archivedIds = new java.util.ArrayList<>();
             Map<StatsKey, StatsDelta> statsRollup = new HashMap<>();
 
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -628,17 +629,17 @@ public class LogArchiveService {
                 writer.write("id,session_token,location_id,location_name,device_id,mac_address,ip_address,guest_name,guest_contact,status,authorized_at,expires_at,revoked_at,revoked_by,revoke_reason,failure_reason,bytes_downloaded,bytes_uploaded,created_at\n");
 
                 while (true) {
-                    List<Object[]> chunk = guestSessionRepository.findArchivableSessionChunk(cutoff, lastId, PageRequest.of(0, batchSize));
+                    List<Object[]> chunk = guestSessionRepository.findArchivableSessionChunk(cutoff, lastCreatedAt, PageRequest.of(0, batchSize));
                     if (chunk.isEmpty()) break;
                     for (Object[] r : chunk) {
-                        Long id = ((Number) r[0]).longValue();
-                        Long locId = r[2] != null ? ((Number) r[2]).longValue() : null;
+                        UUID id = (UUID) r[0];
+                        UUID locId = (UUID) r[2];
                         SessionStatus status = (SessionStatus) r[9];
                         Long dl = r[16] != null ? ((Number) r[16]).longValue() : 0L;
                         Long ul = r[17] != null ? ((Number) r[17]).longValue() : 0L;
                         Instant createdAt = (Instant) r[18];
 
-                        lastId = id;
+                        lastCreatedAt = createdAt;
                         archivedIds.add(id);
                         count++;
                         minTs = minInstant(minTs, createdAt);
@@ -698,7 +699,7 @@ public class LogArchiveService {
 
                 int sqlInChunk = Math.min(batchSize, 1000);
                 for (int i = 0; i < archivedIds.size(); i += sqlInChunk) {
-                    List<Long> sub = archivedIds.subList(i, Math.min(i + sqlInChunk, archivedIds.size()));
+                    List<UUID> sub = archivedIds.subList(i, Math.min(i + sqlInChunk, archivedIds.size()));
                     gatewayTxRepository.clearSessionReferences(sub);
                     guestSessionRepository.deleteByIds(sub);
                 }
@@ -715,10 +716,10 @@ public class LogArchiveService {
     private int cleanupExcessTemplateVersions(int maxVersionsPerTemplate) {
         if (maxVersionsPerTemplate < 1) return 0;
         int deleted = 0;
-        for (Long templateId : templateVersionRepository.findDistinctTemplateIds()) {
+        for (UUID templateId : templateVersionRepository.findDistinctTemplateIds()) {
             List<PortalTemplateVersion> versions = templateVersionRepository.findByTemplateIdOrderByVersionNumberDesc(templateId);
             if (versions.size() > maxVersionsPerTemplate) {
-                List<Long> idsToDelete = versions.subList(maxVersionsPerTemplate, versions.size())
+                List<UUID> idsToDelete = versions.subList(maxVersionsPerTemplate, versions.size())
                         .stream()
                         .map(PortalTemplateVersion::getId)
                         .toList();
@@ -758,10 +759,10 @@ public class LogArchiveService {
         return batchRepository.save(batch);
     }
 
-    private void deleteInChunks(List<Long> ids, int batchSize, java.util.function.Function<List<Long>, Integer> deleter) {
+    private void deleteInChunks(List<UUID> ids, int batchSize, java.util.function.Function<List<UUID>, Integer> deleter) {
         int sqlInChunk = Math.min(Math.max(1, batchSize), 1000);
         for (int i = 0; i < ids.size(); i += sqlInChunk) {
-            List<Long> sub = ids.subList(i, Math.min(i + sqlInChunk, ids.size()));
+            List<UUID> sub = ids.subList(i, Math.min(i + sqlInChunk, ids.size()));
             deleter.apply(sub);
         }
     }
@@ -882,7 +883,7 @@ public class LogArchiveService {
     @Transactional(readOnly = true)
     public List<AccessLogRetentionDto> searchArchivedAccessLogs(
             String clientMac,
-            Long locationId,
+            UUID locationId,
             Instant startDate,
             Instant endDate,
             int maxResults
@@ -959,12 +960,12 @@ public class LogArchiveService {
         }
         try {
             return new AccessLogRetentionDto(
-                    parseLongOrNull(cols.get(0)),
-                    parseLongOrNull(cols.get(1)),
+                    parseUuidOrNull(cols.get(0)),
+                    parseUuidOrNull(cols.get(1)),
                     emptyToNull(cols.get(2)),
                     cols.get(3),
                     cols.get(4),
-                    parseLongOrNull(cols.get(5)),
+                    parseUuidOrNull(cols.get(5)),
                     emptyToNull(cols.get(6)),
                     emptyToNull(cols.get(7)),
                     parseInstantOrNull(cols.get(8)),
@@ -1017,6 +1018,11 @@ public class LogArchiveService {
     private Long parseLongOrNull(String s) {
         if (s == null || s.isBlank()) return null;
         return Long.parseLong(s.trim());
+    }
+
+    private UUID parseUuidOrNull(String s) {
+        if (s == null || s.isBlank()) return null;
+        try { return UUID.fromString(s.trim()); } catch (IllegalArgumentException e) { return null; }
     }
 
     private Long parseLongOrDefault(String s, long def) {

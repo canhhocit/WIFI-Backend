@@ -1,4 +1,5 @@
 package com.wificaptive.network.service;
+import java.util.UUID;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -193,7 +194,7 @@ public class OpenSearchLogService {
 
     public Page<AccessLogRetentionDto> searchLogs(
             String clientMac,
-            Long locationId,
+            UUID locationId,
             Instant startDate,
             Instant endDate,
             Pageable pageable
@@ -311,15 +312,15 @@ public class OpenSearchLogService {
             return new OpenSearchSyncResultDto(false, 0L, 0L, "OpenSearch đang tắt (OPENSEARCH_ENABLED=false).");
         }
         int effectiveBatch = Math.min(2000, Math.max(50, batchSize));
-        long lastId = 0L;
+        Instant lastCreatedAt = Instant.EPOCH;
         long totalScanned = 0L;
         long totalIndexed = 0L;
         Instant farFuture = Instant.now().plus(36500, ChronoUnit.DAYS);
 
         while (true) {
-            List<AccessLogRetention> chunk = retentionRepository.findArchiveChunk(farFuture, lastId, PageRequest.of(0, effectiveBatch));
+            List<AccessLogRetention> chunk = retentionRepository.findArchiveChunk(farFuture, lastCreatedAt, PageRequest.of(0, effectiveBatch));
             if (chunk.isEmpty()) break;
-            lastId = chunk.get(chunk.size() - 1).getId();
+            lastCreatedAt = chunk.get(chunk.size() - 1).getAuthenticatedAt();
             totalScanned += chunk.size();
             totalIndexed += bulkIndexBatch(chunk);
             if (chunk.size() < effectiveBatch) break;
@@ -411,12 +412,12 @@ public class OpenSearchLogService {
 
     private AccessLogRetentionDto mapDocToDto(JsonNode src) {
         return new AccessLogRetentionDto(
-                src.hasNonNull("id") ? src.get("id").asLong() : null,
-                src.hasNonNull("sessionId") ? src.get("sessionId").asLong() : null,
+                src.hasNonNull("id") ? UUID.fromString(src.get("id").asText()) : null,
+                src.hasNonNull("sessionId") ? UUID.fromString(src.get("sessionId").asText()) : null,
                 src.path("sessionToken").asText(null),
                 src.path("clientMac").asText(""),
                 src.path("clientIp").asText("0.0.0.0"),
-                src.hasNonNull("locationId") ? src.get("locationId").asLong() : null,
+                src.hasNonNull("locationId") ? UUID.fromString(src.get("locationId").asText()) : null,
                 src.path("locationName").asText(null),
                 src.path("phoneNumber").asText(null),
                 parseInstant(src.path("authenticatedAt").asText(null)),

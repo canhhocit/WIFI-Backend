@@ -1,4 +1,5 @@
 package com.wificaptive.devices.mesh;
+import java.util.UUID;
 
 import com.wificaptive.common.lock.DistributedLockService;
 import com.wificaptive.devices.entity.NetworkDevice;
@@ -34,7 +35,7 @@ public class LocationApCountScheduler {
     private final NetworkDeviceRepository deviceRepository;
     private final WifiLocationRepository locationRepository;
     private final DistributedLockService lockService;
-    private final java.util.concurrent.ConcurrentHashMap<Long, String> lastPublishedCounts =
+    private final java.util.concurrent.ConcurrentHashMap<UUID, String> lastPublishedCounts =
             new java.util.concurrent.ConcurrentHashMap<>();
 
     @Autowired

@@ -1,9 +1,10 @@
 package com.wificaptive.reporting.dto;
+import java.util.UUID;
 
 import java.time.Instant;
 
 public record GovernmentReportHistoryDto(
-        Long id,
+        UUID id,
         String reportCode,
         String title,
         String period,

@@ -1,4 +1,5 @@
 package com.wificaptive.geography.service;
+import java.util.UUID;
 
 import com.wificaptive.common.exception.BadRequestException;
 import com.wificaptive.common.exception.ResourceNotFoundException;
@@ -43,7 +44,7 @@ public class AdministrativeUnitService {
     }
 
     @Transactional(readOnly = true)
-    public List<AdminUnitDto> getChildren(Long parentId) {
+    public List<AdminUnitDto> getChildren(UUID parentId) {
         return unitRepository.findByParentIdOrderByCodeAsc(parentId).stream()
                 .filter(u -> u.getStatus() == null || "ACTIVE".equalsIgnoreCase(u.getStatus()))
                 .map(this::mapToFlatDto)
@@ -51,7 +52,7 @@ public class AdministrativeUnitService {
     }
 
     @Transactional(readOnly = true)
-    public AdminUnitDto getById(Long id) {
+    public AdminUnitDto getById(UUID id) {
         AdministrativeUnit unit = unitRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("AdministrativeUnit", "id", id));
         return mapToTreeDto(unit);
@@ -81,7 +82,7 @@ public class AdministrativeUnitService {
         return mapToFlatDto(saved);
     }
 
-    public AdminUnitDto updateUnit(Long id, AdminUnitCreateRequest request) {
+    public AdminUnitDto updateUnit(UUID id, AdminUnitCreateRequest request) {
         AdministrativeUnit unit = unitRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("AdministrativeUnit", "id", id));
 
@@ -94,7 +95,7 @@ public class AdministrativeUnitService {
         AdministrativeUnit target = unitRepository.findById(request.getTargetUnitId())
                 .orElseThrow(() -> new ResourceNotFoundException("AdministrativeUnit", "targetUnitId", request.getTargetUnitId()));
 
-        for (Long sourceId : request.getSourceUnitIds()) {
+        for (UUID sourceId : request.getSourceUnitIds()) {
             if (sourceId.equals(target.getId())) continue;
 
             AdministrativeUnit source = unitRepository.findById(sourceId)

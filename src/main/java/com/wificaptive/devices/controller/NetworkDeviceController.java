@@ -1,4 +1,5 @@
 package com.wificaptive.devices.controller;
+import java.util.UUID;
 
 import com.wificaptive.common.dto.ApiResponse;
 import com.wificaptive.common.dto.PageResponse;
@@ -53,13 +54,13 @@ public class NetworkDeviceController {
 
     /** "AP theo cổng GWN" của ĐÚNG một địa điểm (router GWN gắn với điểm đó) — dùng cho màn chi tiết điểm. */
     @GetMapping("/location/{locationId}/gwn-ports")
-    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> gwnPortStatusByLocation(@PathVariable Long locationId) {
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> gwnPortStatusByLocation(@PathVariable UUID locationId) {
         return ResponseEntity.ok(ApiResponse.ok(deviceService.getGwnPortStatus(locationId)));
     }
 
     /** Client đang kết nối (từ GDMS) của router GWN tại điểm — liệt kê + thống kê theo cổng/AP. */
     @GetMapping("/location/{locationId}/connected-clients")
-    public ResponseEntity<ApiResponse<List<com.wificaptive.gateway.dto.GwnClientDto>>> connectedClientsByLocation(@PathVariable Long locationId) {
+    public ResponseEntity<ApiResponse<List<com.wificaptive.gateway.dto.GwnClientDto>>> connectedClientsByLocation(@PathVariable UUID locationId) {
         return ResponseEntity.ok(ApiResponse.ok(deviceService.getConnectedClientsByLocation(locationId)));
     }
 
@@ -67,13 +68,13 @@ public class NetworkDeviceController {
     public ResponseEntity<ApiResponse<PageResponse<NetworkDeviceDto>>> getDevices(
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String status,
-            @RequestParam(required = false) Long adminUnitId,
+            @RequestParam(required = false) UUID adminUnitId,
             @PageableDefault(size = 20, sort = "lastSeenAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(ApiResponse.ok(deviceService.getDevices(type, status, adminUnitId, pageable)));
     }
 
     @GetMapping("/location/{locationId}")
-    public ResponseEntity<ApiResponse<List<NetworkDeviceDto>>> getByLocation(@PathVariable Long locationId) {
+    public ResponseEntity<ApiResponse<List<NetworkDeviceDto>>> getByLocation(@PathVariable UUID locationId) {
         return ResponseEntity.ok(ApiResponse.ok(deviceService.getDevicesByLocation(locationId)));
     }
 
@@ -83,7 +84,7 @@ public class NetworkDeviceController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<NetworkDeviceDto>> getById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<NetworkDeviceDto>> getById( UUID id) {
         return ResponseEntity.ok(ApiResponse.ok(deviceService.getDeviceById(id)));
     }
 
@@ -100,7 +101,7 @@ public class NetworkDeviceController {
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'SOTTTT_ADMIN', 'DISTRICT_OFFICER', 'VIETTEL_ENGINEER')")
     public ResponseEntity<ApiResponse<NetworkDeviceDto>> updateDevice(
-            @PathVariable Long id,
+             UUID id,
             @Valid @RequestBody com.wificaptive.devices.dto.NetworkDeviceUpsertRequest request,
             Authentication auth) {
         NetworkDeviceDto dto = deviceService.updateDevice(id, request, auth != null ? auth.getName() : "admin");
@@ -110,7 +111,7 @@ public class NetworkDeviceController {
     @PatchMapping("/{id}/assign-location")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'SOTTTT_ADMIN', 'DISTRICT_OFFICER', 'VIETTEL_ENGINEER')")
     public ResponseEntity<ApiResponse<NetworkDeviceDto>> assignLocation(
-            @PathVariable Long id,
+             UUID id,
             @RequestBody(required = false) com.wificaptive.devices.dto.AssignDeviceLocationRequest request,
             Authentication auth) {
         NetworkDeviceDto dto = deviceService.assignDeviceToLocation(id, request, auth != null ? auth.getName() : "admin");
@@ -136,14 +137,14 @@ public class NetworkDeviceController {
     @PostMapping("/{id}/reboot")
     @PreAuthorize("@rbac.hasPermission('DEVICES', 'EDIT')")
     public ResponseEntity<ApiResponse<NetworkDeviceDto>> rebootDevice(
-            @PathVariable Long id,
+             UUID id,
             Authentication auth) {
         NetworkDeviceDto dto = deviceService.rebootDevice(id, auth != null ? auth.getName() : "admin");
         return ResponseEntity.ok(ApiResponse.ok("Lệnh khởi động lại thiết bị đã được phát thành công", dto));
     }
 
     @GetMapping("/{id}/clients")
-    public ResponseEntity<ApiResponse<List<com.wificaptive.gateway.dto.GwnClientDto>>> getConnectedClients(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<List<com.wificaptive.gateway.dto.GwnClientDto>>> getConnectedClients( UUID id) {
         return ResponseEntity.ok(ApiResponse.ok(deviceService.getConnectedClients(id)));
     }
 
@@ -173,7 +174,7 @@ public class NetworkDeviceController {
 
     @GetMapping("/{id}/mesh")
     public ResponseEntity<ApiResponse<com.wificaptive.devices.mesh.MeshApSnapshotDto>> getMeshSnapshot(
-            @PathVariable Long id,
+             UUID id,
             @RequestParam(defaultValue = "true") boolean refresh) {
         return ResponseEntity.ok(ApiResponse.ok(deviceService.getMeshSnapshot(id, refresh)));
     }
@@ -187,5 +188,5 @@ public class NetworkDeviceController {
         return ResponseEntity.ok(ApiResponse.ok(res.message(), res));
     }
 
-    public record UpgradeFirmwareRequest(List<Long> deviceIds, String targetFirmware) {}
+    public record UpgradeFirmwareRequest(List<UUID> deviceIds, String targetFirmware) {}
 }

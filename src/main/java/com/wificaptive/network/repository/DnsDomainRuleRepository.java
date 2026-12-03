@@ -1,4 +1,5 @@
 package com.wificaptive.network.repository;
+import java.util.UUID;
 
 import com.wificaptive.network.entity.DnsDomainRule;
 import org.springframework.data.domain.Page;
@@ -10,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface DnsDomainRuleRepository extends JpaRepository<DnsDomainRule, Long> {
+public interface DnsDomainRuleRepository extends JpaRepository<DnsDomainRule, UUID> {
     Optional<DnsDomainRule> findByDomainName(String domainName);
     boolean existsByDomainName(String domainName);
 

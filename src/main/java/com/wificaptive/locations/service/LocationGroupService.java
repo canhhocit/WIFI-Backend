@@ -1,4 +1,5 @@
 package com.wificaptive.locations.service;
+import java.util.UUID;
 
 import com.wificaptive.common.exception.BadRequestException;
 import com.wificaptive.common.exception.ResourceNotFoundException;
@@ -37,7 +38,7 @@ public class LocationGroupService {
     }
 
     @Transactional(readOnly = true)
-    public LocationGroupDto getGroupById(Long id) {
+    public LocationGroupDto getGroupById(UUID id) {
         LocationGroup group = groupRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("LocationGroup not found with id: " + id));
         return LocationGroupDto.from(group);
@@ -62,7 +63,7 @@ public class LocationGroupService {
         return LocationGroupDto.from(saved);
     }
 
-    public LocationGroupDto updateGroup(Long id, CreateLocationGroupRequest req) {
+    public LocationGroupDto updateGroup(UUID id, CreateLocationGroupRequest req) {
         LocationGroup group = groupRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("LocationGroup not found with id: " + id));
 
@@ -82,14 +83,14 @@ public class LocationGroupService {
         return LocationGroupDto.from(saved);
     }
 
-    public void deleteGroup(Long id) {
+    public void deleteGroup(UUID id) {
         if (!groupRepository.existsById(id)) {
             throw new ResourceNotFoundException("LocationGroup not found with id: " + id);
         }
         groupRepository.deleteById(id);
     }
 
-    public LocationGroupDto assignLocationsToGroup(Long groupId, List<Long> locationIds) {
+    public LocationGroupDto assignLocationsToGroup(UUID groupId, List<UUID> locationIds) {
         LocationGroup group = groupRepository.findById(groupId)
                 .orElseThrow(() -> new ResourceNotFoundException("LocationGroup not found with id: " + groupId));
 

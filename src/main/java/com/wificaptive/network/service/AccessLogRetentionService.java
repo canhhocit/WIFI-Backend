@@ -1,4 +1,5 @@
 package com.wificaptive.network.service;
+import java.util.UUID;
 
 import com.wificaptive.archive.service.LogArchiveService;
 import com.wificaptive.common.lock.DistributedLockService;
@@ -60,11 +61,11 @@ public class AccessLogRetentionService {
     }
 
     public AccessLogRetention recordSessionCompletion(
-            Long sessionId,
+            UUID sessionId,
             String sessionToken,
             String clientMac,
             String clientIp,
-            Long locationId,
+            UUID locationId,
             String locationName,
             String phoneNumber,
             Instant authenticatedAt,
@@ -106,11 +107,11 @@ public class AccessLogRetentionService {
     }
 
     public AccessLogRetention buildRetentionRecord(
-            Long sessionId,
+            UUID sessionId,
             String sessionToken,
             String clientMac,
             String clientIp,
-            Long locationId,
+            UUID locationId,
             String locationName,
             String phoneNumber,
             Instant authenticatedAt,
@@ -141,7 +142,7 @@ public class AccessLogRetentionService {
     @Transactional(readOnly = true)
     public Page<AccessLogRetentionDto> searchLogs(
             String clientMac,
-            Long locationId,
+            UUID locationId,
             Instant startDate,
             Instant endDate,
             Pageable pageable
@@ -152,7 +153,7 @@ public class AccessLogRetentionService {
     @Transactional(readOnly = true)
     public Page<AccessLogRetentionDto> searchLogs(
             String clientMac,
-            Long locationId,
+            UUID locationId,
             Instant startDate,
             Instant endDate,
             Pageable pageable,

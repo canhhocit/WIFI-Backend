@@ -46,7 +46,7 @@ public class MockGatewayAdapter implements GatewayAdapter {
     }
 
     @Override
-    public GatewayAuthResult authorizeSession(Long sessionId, String macAddress, String ipAddress, Integer durationMinutes) {
+    public GatewayAuthResult authorizeSession(UUID sessionId, String macAddress, String ipAddress, Integer durationMinutes) {
         long startTime = System.currentTimeMillis();
         applySimulatedLatency();
 
@@ -80,7 +80,7 @@ public class MockGatewayAdapter implements GatewayAdapter {
     }
 
     @Override
-    public GatewayRevokeResult revokeSession(Long sessionId, String macAddress, String ipAddress, String gatewayReference) {
+    public GatewayRevokeResult revokeSession(UUID sessionId, String macAddress, String ipAddress, String gatewayReference) {
         long startTime = System.currentTimeMillis();
         applySimulatedLatency();
 
@@ -152,7 +152,7 @@ public class MockGatewayAdapter implements GatewayAdapter {
         }
     }
 
-    private void saveTransaction(Long sessionId, String operation, boolean success, Integer statusCode, String errorMsg, String rawResp, long elapsedMs) {
+    private void saveTransaction(UUID sessionId, String operation, boolean success, Integer statusCode, String errorMsg, String rawResp, long elapsedMs) {
         try {
             GatewayTransaction tx = new GatewayTransaction(
                     sessionId,

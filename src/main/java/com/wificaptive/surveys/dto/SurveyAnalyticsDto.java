@@ -1,11 +1,12 @@
 package com.wificaptive.surveys.dto;
+import java.util.UUID;
 
 import java.time.Instant;
 import java.util.*;
 
 public class SurveyAnalyticsDto {
 
-    private Long surveyId;
+    private UUID surveyId;
     private String surveyTitle;
     private long totalResponses;
     private int maxResponsesQuota;
@@ -16,8 +17,8 @@ public class SurveyAnalyticsDto {
 
     public SurveyAnalyticsDto() {}
 
-    public Long getSurveyId() { return surveyId; }
-    public void setSurveyId(Long surveyId) { this.surveyId = surveyId; }
+    public UUID getSurveyId() { return surveyId; }
+    public void setSurveyId(UUID surveyId) { this.surveyId = surveyId; }
 
     public String getSurveyTitle() { return surveyTitle; }
     public void setSurveyTitle(String surveyTitle) { this.surveyTitle = surveyTitle; }
@@ -41,7 +42,7 @@ public class SurveyAnalyticsDto {
     public void setQuestionAnalytics(List<QuestionAnalyticsDto> questionAnalytics) { this.questionAnalytics = questionAnalytics; }
 
     public static class QuestionAnalyticsDto {
-        private Long questionId;
+        private UUID questionId;
         private String questionText;
         private String questionType;
         private boolean required;
@@ -54,8 +55,8 @@ public class SurveyAnalyticsDto {
 
         public QuestionAnalyticsDto() {}
 
-        public Long getQuestionId() { return questionId; }
-        public void setQuestionId(Long questionId) { this.questionId = questionId; }
+        public UUID getQuestionId() { return questionId; }
+        public void setQuestionId(UUID questionId) { this.questionId = questionId; }
 
         public String getQuestionText() { return questionText; }
         public void setQuestionText(String questionText) { this.questionText = questionText; }
@@ -86,7 +87,7 @@ public class SurveyAnalyticsDto {
     }
 
     public static class TextFeedbackItemDto {
-        private Long responseId;
+        private UUID responseId;
         private String locationName;
         private String clientMac;
         private Instant submittedAt;
@@ -94,7 +95,7 @@ public class SurveyAnalyticsDto {
 
         public TextFeedbackItemDto() {}
 
-        public TextFeedbackItemDto(Long responseId, String locationName, String clientMac, Instant submittedAt, String answerText) {
+        public TextFeedbackItemDto(UUID responseId, String locationName, String clientMac, Instant submittedAt, String answerText) {
             this.responseId = responseId;
             this.locationName = locationName;
             this.clientMac = clientMac;
@@ -102,8 +103,8 @@ public class SurveyAnalyticsDto {
             this.answerText = answerText;
         }
 
-        public Long getResponseId() { return responseId; }
-        public void setResponseId(Long responseId) { this.responseId = responseId; }
+        public UUID getResponseId() { return responseId; }
+        public void setResponseId(UUID responseId) { this.responseId = responseId; }
 
         public String getLocationName() { return locationName; }
         public void setLocationName(String locationName) { this.locationName = locationName; }

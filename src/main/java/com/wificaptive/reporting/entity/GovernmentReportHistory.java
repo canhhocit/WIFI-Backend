@@ -1,6 +1,7 @@
 package com.wificaptive.reporting.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -8,8 +9,9 @@ import java.time.Instant;
 public class GovernmentReportHistory {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "report_code", nullable = false, unique = true, length = 64)
     private String reportCode;
@@ -66,8 +68,8 @@ public class GovernmentReportHistory {
         if (exportFormat == null) exportFormat = "PDF";
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
     public String getReportCode() { return reportCode; }
     public void setReportCode(String reportCode) { this.reportCode = reportCode; }

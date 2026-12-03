@@ -1,4 +1,5 @@
 package com.wificaptive.authentication.repository;
+import java.util.UUID;
 
 import com.wificaptive.authentication.entity.AdminRole;
 import com.wificaptive.authentication.entity.AdminUser;
@@ -11,13 +12,13 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface AdminUserRepository extends JpaRepository<AdminUser, Long> {
+public interface AdminUserRepository extends JpaRepository<AdminUser, UUID> {
     Optional<AdminUser> findByUsername(String username);
     Optional<AdminUser> findByEmail(String email);
     boolean existsByUsername(String username);
     boolean existsByEmail(String email);
 
     List<AdminUser> findByRole(AdminRole role);
-    List<AdminUser> findByAdminUnitId(Long adminUnitId);
+    List<AdminUser> findByAdminUnitId(UUID adminUnitId);
     Page<AdminUser> findByFullNameContainingIgnoreCaseOrUsernameContainingIgnoreCase(String fullName, String username, Pageable pageable);
 }

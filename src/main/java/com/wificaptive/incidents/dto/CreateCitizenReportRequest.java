@@ -1,10 +1,11 @@
 package com.wificaptive.incidents.dto;
+import java.util.UUID;
 
 import jakarta.validation.constraints.NotBlank;
 
 public class CreateCitizenReportRequest {
 
-    private Long locationId;
+    private UUID locationId;
     private String locationSlug;
 
     @NotBlank(message = "Loại phản ánh không được để trống")
@@ -18,8 +19,8 @@ public class CreateCitizenReportRequest {
 
     public CreateCitizenReportRequest() {}
 
-    public Long getLocationId() { return locationId; }
-    public void setLocationId(Long locationId) { this.locationId = locationId; }
+    public UUID getLocationId() { return locationId; }
+    public void setLocationId(UUID locationId) { this.locationId = locationId; }
 
     public String getLocationSlug() { return locationSlug; }
     public void setLocationSlug(String locationSlug) { this.locationSlug = locationSlug; }

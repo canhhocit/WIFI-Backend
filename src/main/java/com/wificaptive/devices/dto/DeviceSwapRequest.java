@@ -1,4 +1,5 @@
 package com.wificaptive.devices.dto;
+import java.util.UUID;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -6,12 +7,12 @@ import jakarta.validation.constraints.NotNull;
 public class DeviceSwapRequest {
 
     @NotNull(message = "ID điểm phát sóng không được để trống")
-    private Long locationId;
+    private UUID locationId;
 
-    private Long oldDeviceId;
+    private UUID oldDeviceId;
 
     /** ID thiết bị GWN có sẵn trên hệ thống (nếu chọn từ danh sách thay vì nhập mới). */
-    private Long newDeviceId;
+    private UUID newDeviceId;
 
     /** Hành động với thiết bị cũ: DECOMMISSION (mặc định - hỏng/ngừng dùng) hoặc UNASSIGN (thu hồi về kho). */
     private String oldDeviceAction;
@@ -31,14 +32,14 @@ public class DeviceSwapRequest {
 
     public DeviceSwapRequest() {}
 
-    public Long getLocationId() { return locationId; }
-    public void setLocationId(Long locationId) { this.locationId = locationId; }
+    public UUID getLocationId() { return locationId; }
+    public void setLocationId(UUID locationId) { this.locationId = locationId; }
 
-    public Long getOldDeviceId() { return oldDeviceId; }
-    public void setOldDeviceId(Long oldDeviceId) { this.oldDeviceId = oldDeviceId; }
+    public UUID getOldDeviceId() { return oldDeviceId; }
+    public void setOldDeviceId(UUID oldDeviceId) { this.oldDeviceId = oldDeviceId; }
 
-    public Long getNewDeviceId() { return newDeviceId; }
-    public void setNewDeviceId(Long newDeviceId) { this.newDeviceId = newDeviceId; }
+    public UUID getNewDeviceId() { return newDeviceId; }
+    public void setNewDeviceId(UUID newDeviceId) { this.newDeviceId = newDeviceId; }
 
     public String getOldDeviceAction() { return oldDeviceAction; }
     public void setOldDeviceAction(String oldDeviceAction) { this.oldDeviceAction = oldDeviceAction; }

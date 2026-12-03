@@ -1,4 +1,5 @@
 package com.wificaptive.campaigns.repository;
+import java.util.UUID;
 
 import com.wificaptive.campaigns.entity.Campaign;
 import org.springframework.data.domain.Page;
@@ -12,7 +13,7 @@ import java.time.Instant;
 import java.util.List;
 
 @Repository
-public interface CampaignRepository extends JpaRepository<Campaign, Long> {
+public interface CampaignRepository extends JpaRepository<Campaign, UUID> {
 
     Page<Campaign> findByStatus(String status, Pageable pageable);
 

@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Suy ra on/off của các mesh AP Viettel từ Grandstream GWN Cloud.
@@ -92,7 +93,7 @@ public class MeshGwnStatusScheduler {
     /** Chạy ngay một lượt cập nhật on/off từ GWN Cloud (dùng cho nút "làm mới" trên giao diện admin). */
     public int refreshNow() {
         // Gom router theo locationId để đọc đúng GWN của từng điểm, tránh điểm chưa gắn router bị lấy nhầm .env.
-        Map<Long, NetworkDevice> routerByLocation = new HashMap<>();
+        Map<UUID, NetworkDevice> routerByLocation = new HashMap<>();
         for (NetworkDevice r : deviceRepository.findRouters()) {
             if (r.getLocationId() != null) {
                 routerByLocation.putIfAbsent(r.getLocationId(), r);
@@ -110,7 +111,7 @@ public class MeshGwnStatusScheduler {
             if ("DECOMMISSIONED".equalsIgnoreCase(d.getStatus())) continue;
             if (d.getId() != null && monitor.isAgentFed(d.getId())) continue;
             if (!StringUtils.hasText(d.getMacAddress())) continue;
-            Long locId = d.getLocationId();
+            UUID locId = d.getLocationId();
             NetworkDevice siteRouter = locId != null ? routerByLocation.get(locId) : null;
             if (locId != null && siteRouter == null) continue;
             if (siteRouter != null && StringUtils.hasText(siteRouter.getMacAddress())) {
@@ -148,7 +149,7 @@ public class MeshGwnStatusScheduler {
             String mac = d.getMacAddress();
             if (!StringUtils.hasText(mac)) continue;
             try {
-                Long locId = d.getLocationId();
+                UUID locId = d.getLocationId();
                 NetworkDevice siteRouter = locId != null ? routerByLocation.get(locId) : null;
                 if (locId != null && siteRouter == null) {
                     // Điểm chưa có Router GWN -> bỏ qua GWN poll để không suy diễn nhầm từ router điểm khác.

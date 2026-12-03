@@ -3,6 +3,7 @@ package com.wificaptive.authentication.entity;
 import com.wificaptive.common.entity.BaseEntity;
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "admin_users")
@@ -28,7 +29,7 @@ public class AdminUser extends BaseEntity {
     private boolean enabled = true;
 
     @Column(name = "admin_unit_id")
-    private Long adminUnitId;
+    private UUID adminUnitId;
 
     @Column(name = "phone_number", length = 20)
     private String phoneNumber;
@@ -106,11 +107,11 @@ public class AdminUser extends BaseEntity {
         this.enabled = enabled;
     }
 
-    public Long getAdminUnitId() {
+    public UUID getAdminUnitId() {
         return adminUnitId;
     }
 
-    public void setAdminUnitId(Long adminUnitId) {
+    public void setAdminUnitId(UUID adminUnitId) {
         this.adminUnitId = adminUnitId;
     }
 

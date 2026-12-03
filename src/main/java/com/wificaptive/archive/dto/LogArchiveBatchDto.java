@@ -1,4 +1,5 @@
 package com.wificaptive.archive.dto;
+import java.util.UUID;
 
 import com.wificaptive.archive.entity.ArchiveType;
 import com.wificaptive.archive.entity.LogArchiveBatch;
@@ -6,7 +7,7 @@ import com.wificaptive.archive.entity.LogArchiveBatch;
 import java.time.Instant;
 
 public record LogArchiveBatchDto(
-        Long id,
+        UUID id,
         String archiveType,
         String archiveTypeLabel,
         String periodKey,

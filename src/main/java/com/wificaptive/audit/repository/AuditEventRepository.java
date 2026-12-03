@@ -1,4 +1,5 @@
 package com.wificaptive.audit.repository;
+import java.util.UUID;
 
 import com.wificaptive.audit.entity.AuditAction;
 import com.wificaptive.audit.entity.AuditEvent;
@@ -16,17 +17,17 @@ import java.util.Collection;
 import java.util.List;
 
 @Repository
-public interface AuditEventRepository extends JpaRepository<AuditEvent, Long> {
+public interface AuditEventRepository extends JpaRepository<AuditEvent, UUID> {
     Page<AuditEvent> findAllByOrderByCreatedAtDesc(Pageable pageable);
     Page<AuditEvent> findByActionOrderByCreatedAtDesc(AuditAction action, Pageable pageable);
 
     long countByCreatedAtBefore(Instant cutoff);
 
-    @Query("SELECT a FROM AuditEvent a WHERE a.createdAt < :cutoff AND a.id > :lastId ORDER BY a.id ASC")
-    List<AuditEvent> findArchiveChunk(@Param("cutoff") Instant cutoff, @Param("lastId") Long lastId, Pageable pageable);
+    @Query("SELECT a FROM AuditEvent a WHERE a.createdAt < :cutoff AND a.createdAt > :lastCreatedAt ORDER BY a.createdAt ASC")
+    List<AuditEvent> findArchiveChunk(@Param("cutoff") Instant cutoff, @Param("lastCreatedAt") Instant lastCreatedAt, Pageable pageable);
 
     @Modifying
     @Transactional
     @Query("DELETE FROM AuditEvent a WHERE a.id IN :ids")
-    int deleteByIds(@Param("ids") Collection<Long> ids);
+    int deleteByIds(@Param("ids") Collection<UUID> ids);
 }

@@ -1,4 +1,5 @@
 package com.wificaptive.geography.controller;
+import java.util.UUID;
 
 import com.wificaptive.common.dto.ApiResponse;
 import com.wificaptive.geography.dto.AdminUnitCreateRequest;
@@ -34,12 +35,12 @@ public class AdministrativeUnitController {
     }
 
     @GetMapping("/parent/{parentId}")
-    public ResponseEntity<ApiResponse<List<AdminUnitDto>>> getChildren(@PathVariable Long parentId) {
+    public ResponseEntity<ApiResponse<List<AdminUnitDto>>> getChildren(@PathVariable UUID parentId) {
         return ResponseEntity.ok(ApiResponse.ok(unitService.getChildren(parentId)));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<AdminUnitDto>> getById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<AdminUnitDto>> getById( UUID id) {
         return ResponseEntity.ok(ApiResponse.ok(unitService.getById(id)));
     }
 
@@ -52,7 +53,7 @@ public class AdministrativeUnitController {
 
     @PutMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('LOCATIONS', 'EDIT')")
-    public ResponseEntity<ApiResponse<AdminUnitDto>> updateUnit(@PathVariable Long id, @Valid @RequestBody AdminUnitCreateRequest request) {
+    public ResponseEntity<ApiResponse<AdminUnitDto>> updateUnit( @PathVariable UUID id, @Valid @RequestBody AdminUnitCreateRequest request) {
         AdminUnitDto dto = unitService.updateUnit(id, request);
         return ResponseEntity.ok(ApiResponse.ok("Cập nhật đơn vị địa bàn thành công", dto));
     }

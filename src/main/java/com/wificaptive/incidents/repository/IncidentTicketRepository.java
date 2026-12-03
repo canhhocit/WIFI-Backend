@@ -1,4 +1,5 @@
 package com.wificaptive.incidents.repository;
+import java.util.UUID;
 
 import com.wificaptive.incidents.entity.IncidentTicket;
 import org.springframework.data.domain.Page;
@@ -12,7 +13,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface IncidentTicketRepository extends JpaRepository<IncidentTicket, Long> {
+public interface IncidentTicketRepository extends JpaRepository<IncidentTicket, UUID> {
 
     Optional<IncidentTicket> findByTicketCode(String ticketCode);
 
@@ -20,15 +21,15 @@ public interface IncidentTicketRepository extends JpaRepository<IncidentTicket, 
 
     Page<IncidentTicket> findByStatus(String status, Pageable pageable);
 
-    Page<IncidentTicket> findByLocationIdIn(Collection<Long> locationIds, Pageable pageable);
+    Page<IncidentTicket> findByLocationIdIn(Collection<UUID> locationIds, Pageable pageable);
 
-    Page<IncidentTicket> findByStatusAndLocationIdIn(String status, Collection<Long> locationIds, Pageable pageable);
+    Page<IncidentTicket> findByStatusAndLocationIdIn(String status, Collection<UUID> locationIds, Pageable pageable);
 
-    List<IncidentTicket> findByLocationId(Long locationId);
+    List<IncidentTicket> findByLocationId(UUID locationId);
 
-    List<IncidentTicket> findByLocationIdAndStatusIn(Long locationId, List<String> statuses);
+    List<IncidentTicket> findByLocationIdAndStatusIn(UUID locationId, List<String> statuses);
 
-    List<IncidentTicket> findByDeviceIdAndStatusIn(Long deviceId, List<String> statuses);
+    List<IncidentTicket> findByDeviceIdAndStatusIn(UUID deviceId, List<String> statuses);
 
     List<IncidentTicket> findByStatusInAndLocationIdIsNotNull(Collection<String> statuses);
 

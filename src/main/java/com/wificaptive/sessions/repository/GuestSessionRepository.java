@@ -1,4 +1,5 @@
 package com.wificaptive.sessions.repository;
+import java.util.UUID;
 
 import com.wificaptive.sessions.entity.GuestSession;
 import com.wificaptive.sessions.entity.SessionStatus;
@@ -14,7 +15,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface GuestSessionRepository extends JpaRepository<GuestSession, Long> {
+public interface GuestSessionRepository extends JpaRepository<GuestSession, UUID> {
 
     Optional<GuestSession> findBySessionToken(String sessionToken);
 
@@ -47,7 +48,7 @@ public interface GuestSessionRepository extends JpaRepository<GuestSession, Long
     List<GuestSession> findByStatusWithLocation(@Param("status") SessionStatus status);
 
     @Query("SELECT s FROM GuestSession s LEFT JOIN FETCH s.location l WHERE s.location.id = :locationId AND s.status = :status AND (s.expiresAt IS NULL OR s.expiresAt > :now) ORDER BY s.authorizedAt DESC")
-    List<GuestSession> findActiveByLocationIdAndStatus(@Param("locationId") Long locationId, @Param("status") SessionStatus status, @Param("now") Instant now, Pageable pageable);
+    List<GuestSession> findActiveByLocationIdAndStatus(@Param("locationId") UUID locationId, @Param("status") SessionStatus status, @Param("now") Instant now, Pageable pageable);
 
     @Query("SELECT s FROM GuestSession s LEFT JOIN FETCH s.location l WHERE s.status = :status AND s.expiresAt > :now AND s.revokedBy IS NULL ORDER BY s.createdAt DESC")
     List<GuestSession> findUnexpiredByStatusWithLocation(@Param("status") SessionStatus status, @Param("now") Instant now);
@@ -67,7 +68,7 @@ public interface GuestSessionRepository extends JpaRepository<GuestSession, Long
            "OR LOWER(s.guestName) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
            "OR LOWER(s.guestContact) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))")
     Page<GuestSession> findFiltered(
-            @Param("locationId") Long locationId,
+            @Param("locationId") UUID locationId,
             @Param("status") SessionStatus status,
             @Param("search") String search,
             Pageable pageable
@@ -79,7 +80,7 @@ public interface GuestSessionRepository extends JpaRepository<GuestSession, Long
 
     long countByStatus(SessionStatus status);
 
-    long countByLocationIdAndStatus(Long locationId, SessionStatus status);
+    long countByLocationIdAndStatus(UUID locationId, SessionStatus status);
 
     @Query("SELECT s.location.id, COUNT(s) FROM GuestSession s WHERE s.status = 'AUTHORIZED' AND s.expiresAt > :now GROUP BY s.location.id")
     List<Object[]> countActiveSessionsGroupByLocation(@Param("now") Instant now);
@@ -128,13 +129,13 @@ public interface GuestSessionRepository extends JpaRepository<GuestSession, Long
     @Query("SELECT s.id, s.sessionToken, l.id, l.name, d.id, s.macAddress, s.ipAddress, s.guestName, s.guestContact, s.status, " +
            "s.authorizedAt, s.expiresAt, s.revokedAt, s.revokedBy, s.revokeReason, s.failureReason, s.bytesDownloaded, s.bytesUploaded, s.createdAt " +
            "FROM GuestSession s LEFT JOIN s.location l LEFT JOIN s.device d " +
-           "WHERE s.createdAt < :cutoff AND s.id > :lastId " +
+           "WHERE s.createdAt < :cutoff AND s.createdAt > :lastCreatedAt " +
            "AND s.status IN (com.wificaptive.sessions.entity.SessionStatus.EXPIRED, com.wificaptive.sessions.entity.SessionStatus.REVOKED, com.wificaptive.sessions.entity.SessionStatus.FAILED, com.wificaptive.sessions.entity.SessionStatus.PENDING) " +
-           "ORDER BY s.id ASC")
-    List<Object[]> findArchivableSessionChunk(@Param("cutoff") Instant cutoff, @Param("lastId") Long lastId, Pageable pageable);
+           "ORDER BY s.createdAt ASC")
+    List<Object[]> findArchivableSessionChunk(@Param("cutoff") Instant cutoff, @Param("lastCreatedAt") Instant lastCreatedAt, Pageable pageable);
 
     @org.springframework.data.jpa.repository.Modifying
     @org.springframework.transaction.annotation.Transactional
     @Query("DELETE FROM GuestSession s WHERE s.id IN :ids")
-    int deleteByIds(@Param("ids") java.util.Collection<Long> ids);
+    int deleteByIds(@Param("ids") java.util.Collection<UUID> ids);
 }

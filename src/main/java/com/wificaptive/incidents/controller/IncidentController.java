@@ -1,4 +1,5 @@
 package com.wificaptive.incidents.controller;
+import java.util.UUID;
 
 import com.wificaptive.common.dto.ApiResponse;
 import com.wificaptive.common.dto.PageResponse;
@@ -30,7 +31,7 @@ public class IncidentController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<IncidentTicketDto> getTicketById(@PathVariable Long id) {
+    public ApiResponse<IncidentTicketDto> getTicketById( UUID id) {
         return ApiResponse.ok(ticketService.getTicketById(id));
     }
 
@@ -50,8 +51,7 @@ public class IncidentController {
 
     @RequestMapping(value = "/{id}/assign", method = {RequestMethod.POST, RequestMethod.PUT})
     @PreAuthorize("@rbac.hasPermission('INCIDENTS', 'EDIT') or @rbac.hasPermission('INCIDENTS', 'APPROVE')")
-    public ApiResponse<IncidentTicketDto> assignTicket(
-            @PathVariable Long id,
+    public ApiResponse<IncidentTicketDto> assignTicket( @PathVariable UUID id,
             @Valid @RequestBody AssignIncidentRequest req,
             Authentication auth) {
         String actor = auth != null ? auth.getName() : "dispatcher";
@@ -60,8 +60,7 @@ public class IncidentController {
 
     @RequestMapping(value = "/{id}/resolve", method = {RequestMethod.POST, RequestMethod.PUT})
     @PreAuthorize("@rbac.hasPermission('INCIDENTS', 'EDIT') or @rbac.hasPermission('INCIDENTS', 'APPROVE')")
-    public ApiResponse<IncidentTicketDto> resolveTicket(
-            @PathVariable Long id,
+    public ApiResponse<IncidentTicketDto> resolveTicket( @PathVariable UUID id,
             @Valid @RequestBody ResolveIncidentRequest req,
             Authentication auth) {
         String actor = auth != null ? auth.getName() : "technician";
@@ -70,8 +69,7 @@ public class IncidentController {
 
     @RequestMapping(value = "/{id}/close", method = {RequestMethod.POST, RequestMethod.PUT})
     @PreAuthorize("@rbac.hasPermission('INCIDENTS', 'APPROVE') or @rbac.hasPermission('INCIDENTS', 'EDIT')")
-    public ApiResponse<IncidentTicketDto> closeTicket(
-            @PathVariable Long id,
+    public ApiResponse<IncidentTicketDto> closeTicket( @PathVariable UUID id,
             @RequestBody(required = false) Map<String, String> body,
             Authentication auth) {
         String note = body != null ? body.get("note") : null;
@@ -81,8 +79,7 @@ public class IncidentController {
 
     @RequestMapping(value = "/{id}/reopen", method = {RequestMethod.POST, RequestMethod.PUT})
     @PreAuthorize("@rbac.hasPermission('INCIDENTS', 'EDIT') or @rbac.hasPermission('INCIDENTS', 'APPROVE')")
-    public ApiResponse<IncidentTicketDto> reopenTicket(
-            @PathVariable Long id,
+    public ApiResponse<IncidentTicketDto> reopenTicket( @PathVariable UUID id,
             @RequestBody(required = false) Map<String, String> body,
             Authentication auth) {
         String reason = body != null ? body.get("reason") : null;
@@ -92,7 +89,7 @@ public class IncidentController {
 
     @GetMapping("/citizen-reports")
     public ApiResponse<PageResponse<CitizenReportDto>> getCitizenReports(
-            @RequestParam(required = false) Long locationId,
+            @RequestParam(required = false) UUID locationId,
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "15") int size) {

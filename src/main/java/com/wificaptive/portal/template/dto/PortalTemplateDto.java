@@ -1,11 +1,12 @@
 package com.wificaptive.portal.template.dto;
+import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.wificaptive.portal.template.entity.PortalTemplate;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class PortalTemplateDto {
-    private Long id;
+    private UUID id;
     private String name;
     private String templateType;
     private String themeColor;
@@ -39,8 +40,8 @@ public class PortalTemplateDto {
         return dto;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public String getTemplateType() { return templateType; }

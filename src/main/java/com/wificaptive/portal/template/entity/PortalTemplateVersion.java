@@ -1,6 +1,7 @@
 package com.wificaptive.portal.template.entity;
 
 import jakarta.persistence.*;
+import java.util.UUID;
 import java.time.Instant;
 
 @Entity
@@ -8,11 +9,12 @@ import java.time.Instant;
 public class PortalTemplateVersion {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", updatable = false, nullable = false, columnDefinition = "uuid")
+    private UUID id;
 
     @Column(name = "template_id", nullable = false)
-    private Long templateId;
+    private UUID templateId;
 
     @Column(name = "version_number", nullable = false)
     private Integer versionNumber;
@@ -31,7 +33,7 @@ public class PortalTemplateVersion {
 
     public PortalTemplateVersion() {}
 
-    public PortalTemplateVersion(Long templateId, Integer versionNumber, String versionName, String snapshotJson, String createdBy) {
+    public PortalTemplateVersion(UUID templateId, Integer versionNumber, String versionName, String snapshotJson, String createdBy) {
         this.templateId = templateId;
         this.versionNumber = versionNumber;
         this.versionName = versionName;
@@ -40,19 +42,19 @@ public class PortalTemplateVersion {
         this.createdAt = Instant.now();
     }
 
-    public Long getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 
-    public Long getTemplateId() {
+    public UUID getTemplateId() {
         return templateId;
     }
 
-    public void setTemplateId(Long templateId) {
+    public void setTemplateId(UUID templateId) {
         this.templateId = templateId;
     }
 
