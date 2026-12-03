@@ -192,13 +192,14 @@ PYEOF
                                 dc-out/app.jar \
                                 "${DR_USER}@${DR_JUMP_HOST}:/tmp/dr_be_${BUILD_NUMBER}.jar"
 
-                            # Truyền DR_APP_HOST và BUILD_NUMBER qua dòng đầu stdin: "DRAPP=x BUILD=y"
-                            PYEOF_ARGS="${DR_APP_HOST} ${BUILD_NUMBER}"
-                            { echo "$PYEOF_ARGS"; cat <<'PYEOF'; } | SSHPASS="$DR_PASS" sshpass -e \
-                                ssh -T -p "${DR_JUMP_PORT}" \
+                            # Write Python script to DR jump host, then execute
+                            PYSCRIPT="/tmp/dr_sync_${BUILD_NUMBER}.py"
+                            SSHPASS="$DR_PASS" sshpass -e ssh -T \
+                                -p "${DR_JUMP_PORT}" \
                                 -o StrictHostKeyChecking=no \
                                 -o ConnectTimeout=10 \
-                                "${DR_USER}@${DR_JUMP_HOST}" "python3 -"
+                                "${DR_USER}@${DR_JUMP_HOST}" \
+                                "cat > $PYSCRIPT" <<'PYEOF'
 import hashlib, os, re, subprocess, sys
 
 _args = sys.stdin.readline().split()
@@ -290,6 +291,15 @@ try:
 except OSError:
     pass
 PYEOF
+
+                            # Execute Python script on DR jump host
+                            echo "${DR_APP_HOST} ${BUILD_NUMBER}" | \
+                            SSHPASS="$DR_PASS" sshpass -e ssh -T \
+                                -p "${DR_JUMP_PORT}" \
+                                -o StrictHostKeyChecking=no \
+                                -o ConnectTimeout=10 \
+                                "${DR_USER}@${DR_JUMP_HOST}" \
+                                "python3 $PYSCRIPT; rm -f $PYSCRIPT"
                         '''
                     }
                 }
