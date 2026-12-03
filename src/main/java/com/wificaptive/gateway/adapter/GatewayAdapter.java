@@ -10,7 +10,7 @@ public interface GatewayAdapter {
     /**
      * Authorize network access for the given client device session.
      */
-    GatewayAuthResult authorizeSession(Long sessionId, String macAddress, String ipAddress, Integer durationMinutes, Integer maxBandwidthMbps);
+    GatewayAuthResult authorizeSession(Long sessionId, String macAddress, String ipAddress, Integer durationMinutes);
 
     /**
      * Revoke network access for the given client device session.

@@ -29,7 +29,7 @@ class MockGatewayAdapterTest {
 
     @Test
     void testAuthorizeSessionSuccess() {
-        GatewayAuthResult result = adapter.authorizeSession(101L, "00:11:22:33:44:55", "192.168.1.50", 120, 20);
+        GatewayAuthResult result = adapter.authorizeSession(101L, "00:11:22:33:44:55", "192.168.1.50", 120);
 
         assertTrue(result.isSuccess());
         assertTrue(result.isSimulated());
@@ -41,7 +41,7 @@ class MockGatewayAdapterTest {
     void testAuthorizeSessionSimulatedFailure() {
         adapter.updateConfig(new MockGatewayConfigDto(true, 0));
 
-        GatewayAuthResult result = adapter.authorizeSession(102L, "00:11:22:33:44:55", "192.168.1.50", 120, 20);
+        GatewayAuthResult result = adapter.authorizeSession(102L, "00:11:22:33:44:55", "192.168.1.50", 120);
 
         assertFalse(result.isSuccess());
         assertTrue(result.isSimulated());

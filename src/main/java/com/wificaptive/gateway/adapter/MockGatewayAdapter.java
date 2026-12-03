@@ -46,7 +46,7 @@ public class MockGatewayAdapter implements GatewayAdapter {
     }
 
     @Override
-    public GatewayAuthResult authorizeSession(Long sessionId, String macAddress, String ipAddress, Integer durationMinutes, Integer maxBandwidthMbps) {
+    public GatewayAuthResult authorizeSession(Long sessionId, String macAddress, String ipAddress, Integer durationMinutes) {
         long startTime = System.currentTimeMillis();
         applySimulatedLatency();
 
@@ -64,8 +64,8 @@ public class MockGatewayAdapter implements GatewayAdapter {
         totalAuthorizations.incrementAndGet();
         String gatewayRef = "MOCK-GW-AUTH-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
-        log.info("[MOCK GATEWAY - SIMULATION ONLY] Session {} AUTHORIZED on gateway. MAC: {}, IP: {}, Duration: {}m, Bandwidth: {}Mbps. Reference: {}. (NOTE: Simulated only; no physical firewall was altered).",
-                sessionId, macAddress, ipAddress, durationMinutes, maxBandwidthMbps, gatewayRef);
+        log.info("[MOCK GATEWAY - SIMULATION ONLY] Session {} AUTHORIZED on gateway. MAC: {}, IP: {}, Duration: {}m. Reference: {}. (NOTE: Simulated only; no physical firewall was altered).",
+                sessionId, macAddress, ipAddress, durationMinutes, gatewayRef);
 
         saveTransaction(sessionId, "AUTHORIZE", true, 200, null,
                 String.format("{\"gatewayRef\":\"%s\",\"status\":\"SIMULATED_PASS\",\"mac\":\"%s\",\"ip\":\"%s\"}", gatewayRef, macAddress, ipAddress),

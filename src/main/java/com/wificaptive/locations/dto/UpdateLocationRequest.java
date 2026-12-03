@@ -17,14 +17,6 @@ public class UpdateLocationRequest {
     @Max(value = 1440, message = "Session duration cannot exceed 24 hours (1440 minutes)")
     private Integer sessionDurationMinutes;
 
-    @Min(value = 1, message = "Max bandwidth must be at least 1 Mbps")
-    @Max(value = 1000, message = "Max bandwidth cannot exceed 1000 Mbps")
-    private Integer maxBandwidthMbps;
-
-    @Min(value = 1, message = "Max concurrent users must be at least 1")
-    @Max(value = 10000, message = "Max concurrent users cannot exceed 10000")
-    private Integer maxConcurrentUsers;
-
     @NotBlank(message = "Terms and conditions are required")
     private String termsAndConditions;
 
@@ -82,22 +74,6 @@ public class UpdateLocationRequest {
 
     public void setSessionDurationMinutes(Integer sessionDurationMinutes) {
         this.sessionDurationMinutes = sessionDurationMinutes;
-    }
-
-    public Integer getMaxBandwidthMbps() {
-        return maxBandwidthMbps;
-    }
-
-    public void setMaxBandwidthMbps(Integer maxBandwidthMbps) {
-        this.maxBandwidthMbps = maxBandwidthMbps;
-    }
-
-    public Integer getMaxConcurrentUsers() {
-        return maxConcurrentUsers;
-    }
-
-    public void setMaxConcurrentUsers(Integer maxConcurrentUsers) {
-        this.maxConcurrentUsers = maxConcurrentUsers;
     }
 
     public String getTermsAndConditions() {

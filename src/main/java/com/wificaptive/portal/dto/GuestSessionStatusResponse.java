@@ -15,7 +15,6 @@ public class GuestSessionStatusResponse {
     private String locationName;
     private String macAddress;
     private String ipAddress;
-    private Integer maxBandwidthMbps;
     private String revokeReason;
     private CampaignDto activeCampaign;
 
@@ -100,14 +99,6 @@ public class GuestSessionStatusResponse {
 
     public void setIpAddress(String ipAddress) {
         this.ipAddress = ipAddress;
-    }
-
-    public Integer getMaxBandwidthMbps() {
-        return maxBandwidthMbps;
-    }
-
-    public void setMaxBandwidthMbps(Integer maxBandwidthMbps) {
-        this.maxBandwidthMbps = maxBandwidthMbps;
     }
 
     public String getRevokeReason() {

@@ -12,15 +12,12 @@ import com.wificaptive.locations.dto.LocationDto;
 import com.wificaptive.locations.dto.UpdateLocationRequest;
 import com.wificaptive.locations.entity.WifiLocation;
 import com.wificaptive.locations.repository.WifiLocationRepository;
-import com.wificaptive.sessions.repository.GuestSessionRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,32 +28,22 @@ public class LocationService {
     private final WifiLocationRepository locationRepository;
     private final AdministrativeUnitRepository adminUnitRepository;
     private final AuditService auditService;
-    private final GuestSessionRepository sessionRepository;
 
-    @Autowired(required = false)
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.wificaptive.geography.service.AdminScopeService adminScopeService;
 
-    @Autowired(required = false)
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.wificaptive.devices.repository.NetworkDeviceRepository networkDeviceRepository;
 
-    @Autowired(required = false)
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.wificaptive.portal.service.PortalService portalService;
 
     public LocationService(WifiLocationRepository locationRepository,
             AdministrativeUnitRepository adminUnitRepository,
             AuditService auditService) {
-        this(locationRepository, adminUnitRepository, auditService, null);
-    }
-
-    @Autowired
-    public LocationService(WifiLocationRepository locationRepository,
-            AdministrativeUnitRepository adminUnitRepository,
-            AuditService auditService,
-            @Autowired(required = false) GuestSessionRepository sessionRepository) {
         this.locationRepository = locationRepository;
         this.adminUnitRepository = adminUnitRepository;
         this.auditService = auditService;
-        this.sessionRepository = sessionRepository;
     }
 
     public void setAdminScopeService(com.wificaptive.geography.service.AdminScopeService adminScopeService) {
@@ -86,16 +73,6 @@ public class LocationService {
 
         List<Long> pageLocationIds = page.getContent().stream().map(WifiLocation::getId).toList();
 
-        Map<Long, Long> activeMap = new HashMap<>();
-        if (sessionRepository != null && !pageLocationIds.isEmpty()) {
-            List<Object[]> groups = sessionRepository.countActiveSessionsByLocationIds(pageLocationIds, Instant.now());
-            for (Object[] g : groups) {
-                if (g[0] != null && g[1] != null) {
-                    activeMap.put(((Number) g[0]).longValue(), ((Number) g[1]).longValue());
-                }
-            }
-        }
-
         Map<Long, List<com.wificaptive.devices.entity.NetworkDevice>> devicesByLocation = new HashMap<>();
         if (networkDeviceRepository != null && !pageLocationIds.isEmpty()) {
             for (com.wificaptive.devices.entity.NetworkDevice d : networkDeviceRepository.findByLocationIdIn(pageLocationIds)) {
@@ -107,10 +84,6 @@ public class LocationService {
 
         Page<LocationDto> dtoPage = page.map(loc -> {
             LocationDto dto = LocationDto.from(loc);
-            long active = activeMap.getOrDefault(loc.getId(), 0L);
-            dto.setActiveSessionsCount(active);
-            int maxUsers = loc.getMaxConcurrentUsers() != null ? loc.getMaxConcurrentUsers() : 50;
-            dto.setCapacityUsagePercent(maxUsers > 0 ? Math.min(100.0, Math.round((active * 100.0 / maxUsers) * 10.0) / 10.0) : 0.0);
             applyDeviceSummary(dto, devicesByLocation.getOrDefault(loc.getId(), List.of()));
             return dto;
         });
@@ -139,12 +112,6 @@ public class LocationService {
         WifiLocation loc = locationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Location", "id", id));
         LocationDto dto = LocationDto.from(loc);
-        if (sessionRepository != null) {
-            long active = sessionRepository.countActiveSessionsByLocation(id, Instant.now());
-            dto.setActiveSessionsCount(active);
-            int maxUsers = loc.getMaxConcurrentUsers() != null ? loc.getMaxConcurrentUsers() : 50;
-            dto.setCapacityUsagePercent(maxUsers > 0 ? Math.min(100.0, Math.round((active * 100.0 / maxUsers) * 10.0) / 10.0) : 0.0);
-        }
         if (networkDeviceRepository != null) {
             applyDeviceSummary(dto, networkDeviceRepository.findByLocationId(id));
         }
@@ -203,7 +170,6 @@ public class LocationService {
                 request.getAddress(),
                 request.getDescription(),
                 request.getSessionDurationMinutes() != null ? request.getSessionDurationMinutes() : 120,
-                request.getMaxBandwidthMbps() != null ? request.getMaxBandwidthMbps() : 20,
                 request.getTermsAndConditions(),
                 request.getWelcomeMessage() != null ? request.getWelcomeMessage() : "Welcome to High-Speed Wi-Fi",
                 request.isActive());
@@ -234,12 +200,6 @@ public class LocationService {
         location.setCircuitCode(request.getCircuitCode());
         location.setContactName(request.getContactName());
         location.setContactPhone(request.getContactPhone());
-        if (request.getMaxConcurrentUsers() != null) {
-            location.setMaxConcurrentUsers(request.getMaxConcurrentUsers());
-        } else {
-            location.setMaxConcurrentUsers(50);
-        }
-
         WifiLocation saved = locationRepository.save(location);
 
         auditService.recordEvent(
@@ -269,10 +229,6 @@ public class LocationService {
             location.setDescription(request.getDescription());
         if (request.getSessionDurationMinutes() != null)
             location.setSessionDurationMinutes(request.getSessionDurationMinutes());
-        if (request.getMaxBandwidthMbps() != null)
-            location.setMaxBandwidthMbps(request.getMaxBandwidthMbps());
-        if (request.getMaxConcurrentUsers() != null)
-            location.setMaxConcurrentUsers(request.getMaxConcurrentUsers());
         if (request.getTermsAndConditions() != null)
             location.setTermsAndConditions(request.getTermsAndConditions());
         if (request.getWelcomeMessage() != null)

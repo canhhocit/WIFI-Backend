@@ -22,12 +22,6 @@ public class WifiLocation extends BaseEntity {
     @Column(name = "session_duration_minutes", nullable = false)
     private Integer sessionDurationMinutes = 120;
 
-    @Column(name = "max_bandwidth_mbps", nullable = false)
-    private Integer maxBandwidthMbps = 20;
-
-    @Column(name = "max_concurrent_users", nullable = false)
-    private Integer maxConcurrentUsers = 50;
-
     @Column(name = "terms_and_conditions", nullable = false, columnDefinition = "TEXT")
     private String termsAndConditions;
 
@@ -101,14 +95,13 @@ public class WifiLocation extends BaseEntity {
     }
 
     public WifiLocation(String slug, String name, String address, String description,
-                        Integer sessionDurationMinutes, Integer maxBandwidthMbps,
+                        Integer sessionDurationMinutes,
                         String termsAndConditions, String welcomeMessage, boolean active) {
         this.slug = slug;
         this.name = name;
         this.address = address;
         this.description = description;
         this.sessionDurationMinutes = sessionDurationMinutes;
-        this.maxBandwidthMbps = maxBandwidthMbps;
         this.termsAndConditions = termsAndConditions;
         this.welcomeMessage = welcomeMessage;
         this.active = active;
@@ -152,22 +145,6 @@ public class WifiLocation extends BaseEntity {
 
     public void setSessionDurationMinutes(Integer sessionDurationMinutes) {
         this.sessionDurationMinutes = sessionDurationMinutes;
-    }
-
-    public Integer getMaxBandwidthMbps() {
-        return maxBandwidthMbps;
-    }
-
-    public void setMaxBandwidthMbps(Integer maxBandwidthMbps) {
-        this.maxBandwidthMbps = maxBandwidthMbps;
-    }
-
-    public Integer getMaxConcurrentUsers() {
-        return maxConcurrentUsers != null ? maxConcurrentUsers : 50;
-    }
-
-    public void setMaxConcurrentUsers(Integer maxConcurrentUsers) {
-        this.maxConcurrentUsers = maxConcurrentUsers;
     }
 
     public String getTermsAndConditions() {

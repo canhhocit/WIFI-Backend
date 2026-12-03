@@ -45,7 +45,6 @@ class LocationServiceTest {
         request.setSlug("subway-terminal");
         request.setName("Subway Station Terminal");
         request.setSessionDurationMinutes(90);
-        request.setMaxBandwidthMbps(30);
         request.setTermsAndConditions("Sample terms");
         request.setActive(true);
 
@@ -56,7 +55,6 @@ class LocationServiceTest {
         saved.setSlug("subway-terminal");
         saved.setName("Subway Station Terminal");
         saved.setSessionDurationMinutes(90);
-        saved.setMaxBandwidthMbps(30);
         saved.setTermsAndConditions("Sample terms");
         saved.setActive(true);
 

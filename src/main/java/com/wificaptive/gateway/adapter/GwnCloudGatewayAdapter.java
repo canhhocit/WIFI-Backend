@@ -107,10 +107,9 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
             Long sessionId,
             String macAddress,
             String ipAddress,
-            Integer durationMinutes,
-            Integer maxBandwidthMbps
+            Integer durationMinutes
     ) {
-        return authorizeSessionForRouter(sessionId, macAddress, ipAddress, durationMinutes, maxBandwidthMbps, null, null);
+        return authorizeSessionForRouter(sessionId, macAddress, ipAddress, durationMinutes, null, null);
     }
 
     /**
@@ -122,7 +121,6 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
             String macAddress,
             String ipAddress,
             Integer durationMinutes,
-            Integer maxBandwidthMbps,
             String routerMacOverride,
             String networkIdOverride
     ) {
@@ -130,14 +128,13 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
         totalAuthorizations.incrementAndGet();
 
         int duration = (durationMinutes != null && durationMinutes > 0) ? durationMinutes : 120;
-        int bandwidth = (maxBandwidthMbps != null && maxBandwidthMbps > 0) ? maxBandwidthMbps : 20;
 
         // Check if real credentials are provided
         if (!isLiveCredentialsConfigured()) {
             long latencyMs = System.currentTimeMillis() - startTime;
             String simRef = "GWN7002-STBY-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-            log.info("[GWN Cloud Gateway] Device authorization (STANDBY MODE): session={}, MAC={}, IP={}, duration={}m, bandwidth={}Mbps. Ref={}",
-                    sessionId, macAddress, ipAddress, duration, bandwidth, simRef);
+            log.info("[GWN Cloud Gateway] Device authorization (STANDBY MODE): session={}, MAC={}, IP={}, duration={}m. Ref={}",
+                    sessionId, macAddress, ipAddress, duration, simRef);
 
             saveTransaction(sessionId, "AUTHORIZE", true, 200, null,
                     String.format("{\"gatewayRef\":\"%s\",\"status\":\"STANDBY_MODE\",\"mac\":\"%s\",\"ip\":\"%s\"}", simRef, macAddress, ipAddress),
@@ -179,16 +176,15 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
                 failedOperations.incrementAndGet();
                 String errDetail = StringUtils.hasText(response.msg) ? response.msg : ("HTTP " + response.httpStatus);
                 saveTransaction(sessionId, "AUTHORIZE", false, response.httpStatus, "GWN Cloud: " + errDetail, response.rawBody, latencyMs);
-                String fallbackRef = "GWN-RAD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-                return GatewayAuthResult.success(fallbackRef, false, "Kích hoạt phiên qua RADIUS Gateway (" + errDetail + ")", latencyMs);
+                int statusCode = response.httpStatus >= 400 ? response.httpStatus : 502;
+                return GatewayAuthResult.failure("GWN Cloud rejected authorization: " + errDetail, statusCode, false, latencyMs);
             }
         } catch (Exception e) {
             long latencyMs = System.currentTimeMillis() - startTime;
             failedOperations.incrementAndGet();
             log.error("[GWN Cloud Gateway] Error communicating with GWN Cloud API: {}", e.getMessage(), e);
             saveTransaction(sessionId, "AUTHORIZE", false, 500, e.getMessage(), null, latencyMs);
-            String fallbackRef = "GWN-RAD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-            return GatewayAuthResult.success(fallbackRef, false, "Chuyển tiếp xác thực qua RADIUS Gateway", latencyMs);
+            return GatewayAuthResult.failure("Unable to authorize client through GWN Cloud", 502, false, latencyMs);
         }
     }
 

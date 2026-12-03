@@ -62,14 +62,8 @@ public class PortalService {
     private final java.util.Map<String, CachedLocationPortalData> portalDataCache = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long PORTAL_CACHE_TTL_MINUTES = 10;
 
-    // 3. In-memory cache for active CCU count per location (TTL: 5 seconds) - Prevents DB COUNT(*) lock hammering
-    private final java.util.Map<Long, CachedActiveCount> activeCountCache = new java.util.concurrent.ConcurrentHashMap<>();
-
     private static class CachedLocationPortalData {
         final LocationDto locationDto;
-        final Long locationId;
-        final Long adminUnitId;
-        final int maxConcurrentUsers;
         final com.wificaptive.campaigns.dto.CampaignDto activeCampaign;
         final com.wificaptive.surveys.dto.SurveyDto activeSurvey;
         final com.wificaptive.portal.template.dto.PortalTemplateDto portalTemplate;
@@ -77,34 +71,14 @@ public class PortalService {
 
         CachedLocationPortalData(
                 LocationDto locationDto,
-                Long locationId,
-                Long adminUnitId,
-                int maxConcurrentUsers,
                 com.wificaptive.campaigns.dto.CampaignDto activeCampaign,
                 com.wificaptive.surveys.dto.SurveyDto activeSurvey,
                 com.wificaptive.portal.template.dto.PortalTemplateDto portalTemplate,
                 Instant expiresAt) {
             this.locationDto = locationDto;
-            this.locationId = locationId;
-            this.adminUnitId = adminUnitId;
-            this.maxConcurrentUsers = maxConcurrentUsers;
             this.activeCampaign = activeCampaign;
             this.activeSurvey = activeSurvey;
             this.portalTemplate = portalTemplate;
-            this.expiresAt = expiresAt;
-        }
-
-        boolean isExpired() {
-            return Instant.now().isAfter(expiresAt);
-        }
-    }
-
-    private static class CachedActiveCount {
-        final long count;
-        final Instant expiresAt;
-
-        CachedActiveCount(long count, Instant expiresAt) {
-            this.count = count;
             this.expiresAt = expiresAt;
         }
 
@@ -193,8 +167,7 @@ public class PortalService {
 
     public void invalidatePortalCache() {
         portalDataCache.clear();
-        activeCountCache.clear();
-        log.info("[PortalService] Invalidated portal metadata and CCU cache");
+        log.info("[PortalService] Invalidated portal metadata cache");
     }
 
     @Transactional(readOnly = true)
@@ -238,25 +211,7 @@ public class PortalService {
         response.setMacRemembered(isRemembered);
         response.setOtpRequired(!isRemembered);
 
-        // Check concurrent capacity (cached for 5 seconds to eliminate continuous COUNT(*) table scans)
-        long currentActive = getActiveSessionCount(cached.locationId);
-        int maxUsers = cached.maxConcurrentUsers;
-        response.setCurrentActiveUsers(currentActive);
-        response.setMaxConcurrentUsers(maxUsers);
-        response.setCapacityReached(currentActive >= maxUsers);
-
         return response;
-    }
-
-    private long getActiveSessionCount(Long locationId) {
-        if (locationId == null) return 0;
-        CachedActiveCount c = activeCountCache.get(locationId);
-        if (c != null && !c.isExpired()) {
-            return c.count;
-        }
-        long count = sessionRepository.countActiveSessionsByLocation(locationId, Instant.now());
-        activeCountCache.put(locationId, new CachedActiveCount(count, Instant.now().plusSeconds(5)));
-        return count;
     }
 
     private synchronized CachedLocationPortalData loadAndCachePortalData(String locationSlug, String apMac, String cacheKey) {
@@ -294,7 +249,6 @@ public class PortalService {
         }
 
         LocationDto locDto = LocationDto.from(location);
-        int maxUsers = location.getMaxConcurrentUsers() != null ? location.getMaxConcurrentUsers() : 50;
 
         com.wificaptive.campaigns.dto.CampaignDto campaignDto = null;
         com.wificaptive.surveys.dto.SurveyDto surveyDto = null;
@@ -323,9 +277,6 @@ public class PortalService {
 
         CachedLocationPortalData data = new CachedLocationPortalData(
                 locDto,
-                location.getId(),
-                location.getAdminUnitId(),
-                maxUsers,
                 campaignDto,
                 surveyDto,
                 templateDto,
@@ -381,14 +332,6 @@ public class PortalService {
             sessionRepository.saveAll(existingActive);
         }
 
-        // Check concurrent users limit for location (excluding other sessions of this device)
-        int maxUsers = location.getMaxConcurrentUsers() != null ? location.getMaxConcurrentUsers() : 50;
-        long otherActive = sessionRepository.countActiveSessionsByLocationExcludingMac(location.getId(), macAddress, now);
-        if (otherActive >= maxUsers) {
-            throw new BadRequestException("Điểm phát sóng tại " + location.getName() + " hiện đã đạt giới hạn tối đa (" +
-                    otherActive + "/" + maxUsers + " người kết nối). Vui lòng thử lại sau khi có người rời đi để đảm bảo chất lượng mạng.");
-        }
-
         // 1. Prepare session in memory
         String sessionToken = "sess_" + UUID.randomUUID().toString().replace("-", "");
 
@@ -415,7 +358,6 @@ public class PortalService {
                 macAddress,
                 clientIp,
                 location.getSessionDurationMinutes(),
-                location.getMaxBandwidthMbps(),
                 location
         );
 
@@ -433,11 +375,7 @@ public class PortalService {
             sessionRepository.save(savedSession);
 
             if (embeddedRadiusServer != null) {
-                embeddedRadiusServer.cacheAuthorizedSession(
-                        macAddress, savedSession.getExpiresAt(), location.getMaxBandwidthMbps());
-            }
-            if (location.getId() != null) {
-                activeCountCache.remove(location.getId());
+                embeddedRadiusServer.cacheAuthorizedSession(macAddress, savedSession.getExpiresAt());
             }
 
             response.setStatus(SessionStatus.AUTHORIZED);
@@ -509,7 +447,6 @@ public class PortalService {
         resp.setLocationName(session.getLocation() != null ? session.getLocation().getName() : "Public Wi-Fi");
         resp.setMacAddress(session.getMacAddress());
         resp.setIpAddress(session.getIpAddress());
-        resp.setMaxBandwidthMbps(session.getLocation() != null ? session.getLocation().getMaxBandwidthMbps() : 20);
         resp.setRevokeReason(session.getRevokeReason());
 
         if (campaignService != null && session.getLocation() != null) {
@@ -541,10 +478,6 @@ public class PortalService {
             if (embeddedRadiusServer != null) {
                 embeddedRadiusServer.evictCachedSession(session.getMacAddress());
             }
-            if (session.getLocation() != null && session.getLocation().getId() != null) {
-                activeCountCache.remove(session.getLocation().getId());
-            }
-
             auditService.recordEvent(
                     AuditAction.SESSION_REVOKE,
                     "guest:" + session.getMacAddress(),
@@ -563,7 +496,6 @@ public class PortalService {
             String clientMac,
             String clientIp,
             Integer durationMinutes,
-            Integer maxBandwidthMbps,
             WifiLocation location
     ) {
         if (gatewayAdapter instanceof com.wificaptive.gateway.adapter.GwnCloudGatewayAdapter gwnAdapter) {
@@ -571,9 +503,9 @@ public class PortalService {
             String routerMac = router != null ? router.getMacAddress() : null;
             String netId = router != null ? router.getGwnNetworkId() : null;
             return gwnAdapter.authorizeSessionForRouter(
-                    sessionId, clientMac, clientIp, durationMinutes, maxBandwidthMbps, routerMac, netId);
+                    sessionId, clientMac, clientIp, durationMinutes, routerMac, netId);
         }
-        return gatewayAdapter.authorizeSession(sessionId, clientMac, clientIp, durationMinutes, maxBandwidthMbps);
+        return gatewayAdapter.authorizeSession(sessionId, clientMac, clientIp, durationMinutes);
     }
 
     private void revokeGatewayForLocation(

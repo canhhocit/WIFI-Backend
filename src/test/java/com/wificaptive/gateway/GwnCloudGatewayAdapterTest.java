@@ -33,7 +33,7 @@ class GwnCloudGatewayAdapterTest {
         ReflectionTestUtils.setField(adapter, "appId", "");
         ReflectionTestUtils.setField(adapter, "appSecret", "");
 
-        GatewayAuthResult result = adapter.authorizeSession(101L, "24:0B:2B:B4:48:0C", "192.168.80.50", 120, 20);
+        GatewayAuthResult result = adapter.authorizeSession(101L, "24:0B:2B:B4:48:0C", "192.168.80.50", 120);
 
         assertTrue(result.isSuccess());
         assertTrue(result.isSimulated());

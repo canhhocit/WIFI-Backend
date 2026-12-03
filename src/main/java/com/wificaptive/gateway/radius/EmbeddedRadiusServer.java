@@ -120,7 +120,7 @@ public class EmbeddedRadiusServer {
     /**
      * Đẩy trạng thái phiên vừa cấp quyền vào Redis để RADIUS UDP 1812 đọc tức thì (~0.2ms) không qua PostgreSQL.
      */
-    public void cacheAuthorizedSession(String macAddress, Instant expiresAt, Integer maxBandwidthMbps) {
+    public void cacheAuthorizedSession(String macAddress, Instant expiresAt) {
         if (redisTemplate == null || !StringUtils.hasText(macAddress)) return;
         String cleanMac = normalizeCleanMac(macAddress);
         if (cleanMac.length() != 12) return;
@@ -128,12 +128,11 @@ public class EmbeddedRadiusServer {
         long ttlSeconds = (expiresAt != null && expiresAt.isAfter(now))
                 ? Math.max(60L, Duration.between(now, expiresAt).getSeconds())
                 : 7200L;
-        int bandwidthKbps = (maxBandwidthMbps != null && maxBandwidthMbps > 0) ? maxBandwidthMbps * 1000 : 20000;
         long expEpoch = expiresAt != null ? expiresAt.getEpochSecond() : now.plusSeconds(ttlSeconds).getEpochSecond();
         try {
             redisTemplate.opsForValue().set(
                     REDIS_RADIUS_PREFIX + cleanMac,
-                    expEpoch + "|" + bandwidthKbps,
+                    String.valueOf(expEpoch),
                     Duration.ofSeconds(ttlSeconds)
             );
         } catch (Exception e) {
@@ -274,18 +273,16 @@ public class EmbeddedRadiusServer {
             String val = redisTemplate.opsForValue().get(REDIS_RADIUS_PREFIX + cleanMac);
             if (!StringUtils.hasText(val)) return null;
             int sep = val.indexOf('|');
-            if (sep <= 0) return null;
-            long expEpoch = Long.parseLong(val.substring(0, sep));
-            int bwKbps = Integer.parseInt(val.substring(sep + 1));
+            long expEpoch = Long.parseLong(sep >= 0 ? val.substring(0, sep) : val);
             long remaining = expEpoch - now.getEpochSecond();
             if (remaining <= 0) return null;
-            return new CachedRadiusAuth((int) remaining, bwKbps);
+            return new CachedRadiusAuth((int) remaining);
         } catch (Exception e) {
             return null;
         }
     }
 
-    private record CachedRadiusAuth(int timeoutSeconds, int bandwidthKbps) {}
+    private record CachedRadiusAuth(int timeoutSeconds) {}
 
     private class InternalRadiusServer extends RadiusServer {
 
@@ -315,13 +312,11 @@ public class EmbeddedRadiusServer {
             Instant now = Instant.now();
 
             int sessionTimeoutSeconds = 7200;
-            int maxBandwidthKbps = 20000;
 
             // 1. Fast-path Redis cache (~0.2ms, 0 PostgreSQL queries)
             CachedRadiusAuth cached = readFromRedis(cleanMac, now);
             if (cached != null) {
                 sessionTimeoutSeconds = cached.timeoutSeconds();
-                maxBandwidthKbps = cached.bandwidthKbps();
             } else {
                 Optional<GuestSession> matchedSession = Optional.empty();
                 try {
@@ -341,11 +336,7 @@ public class EmbeddedRadiusServer {
                         if (session.getExpiresAt() != null && session.getExpiresAt().isAfter(now)) {
                             sessionTimeoutSeconds = (int) Duration.between(now, session.getExpiresAt()).getSeconds();
                         }
-                        if (session.getLocation() != null && session.getLocation().getMaxBandwidthMbps() != null) {
-                            maxBandwidthKbps = session.getLocation().getMaxBandwidthMbps() * 1000;
-                        }
-                        cacheAuthorizedSession(session.getMacAddress(), session.getExpiresAt(),
-                                maxBandwidthKbps / 1000);
+                        cacheAuthorizedSession(session.getMacAddress(), session.getExpiresAt());
                     } else if (!cleanMac.matches("^[0-9a-f]{12}$")) {
                         log.warn("[Embedded RADIUS] Rejecting Access-Request for '{}': invalid MAC format.", rawUserName);
                         return new RadiusPacket(RadiusPacket.ACCESS_REJECT, request.getPacketIdentifier());
@@ -361,8 +352,8 @@ public class EmbeddedRadiusServer {
             response.addAttribute("Acct-Interim-Interval", "300");
             response.addAttribute("Reply-Message", "Haiphong GovTech Wi-Fi Access Granted");
 
-            log.debug("[Embedded RADIUS] Sent Access-Accept for User-Name='{}' (Session-Timeout={}s, BW={}Kbps)",
-                    rawUserName, sessionTimeoutSeconds, maxBandwidthKbps);
+            log.debug("[Embedded RADIUS] Sent Access-Accept for User-Name='{}' (Session-Timeout={}s)",
+                    rawUserName, sessionTimeoutSeconds);
 
             return response;
         }

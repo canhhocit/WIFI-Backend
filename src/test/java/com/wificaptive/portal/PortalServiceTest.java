@@ -9,6 +9,7 @@ import com.wificaptive.devices.repository.NetworkDeviceRepository;
 import com.wificaptive.devices.service.DeviceService;
 import com.wificaptive.gateway.adapter.GatewayAdapter;
 import com.wificaptive.gateway.dto.GatewayAuthResult;
+import com.wificaptive.gateway.dto.GatewayStatusDto;
 import com.wificaptive.locations.entity.WifiLocation;
 import com.wificaptive.locations.repository.WifiLocationRepository;
 import com.wificaptive.network.service.MacBlacklistService;
@@ -111,7 +112,6 @@ class PortalServiceTest {
         location.setSlug("downtown-coffee");
         location.setActive(true);
         location.setSessionDurationMinutes(90);
-        location.setMaxBandwidthMbps(25);
 
         when(locationRepository.findBySlug("downtown-coffee")).thenReturn(Optional.of(location));
 
@@ -129,7 +129,7 @@ class PortalServiceTest {
         when(sessionRepository.save(any(GuestSession.class))).thenReturn(pendingSession);
 
         GatewayAuthResult authResult = GatewayAuthResult.success("MOCK-GW-AUTH-TEST", true, "Authorized", 10);
-        when(gatewayAdapter.authorizeSession(eq(501L), anyString(), anyString(), eq(90), eq(25)))
+        when(gatewayAdapter.authorizeSession(eq(501L), anyString(), anyString(), eq(90)))
                 .thenReturn(authResult);
 
         GuestLoginRequest loginRequest = new GuestLoginRequest();
@@ -151,6 +151,8 @@ class PortalServiceTest {
 
         ArgumentCaptor<GuestSession> sessionCaptor = ArgumentCaptor.forClass(GuestSession.class);
         verify(sessionRepository, atLeast(2)).save(sessionCaptor.capture());
+        verify(sessionRepository).findActiveSessionsByMac(anyString(), any());
+        verifyNoMoreInteractions(sessionRepository);
 
         GuestSession finalSaved = sessionCaptor.getValue();
         assertEquals(SessionStatus.AUTHORIZED, finalSaved.getStatus());
@@ -164,7 +166,6 @@ class PortalServiceTest {
         location.setSlug("downtown-coffee");
         location.setActive(true);
         location.setSessionDurationMinutes(60);
-        location.setMaxBandwidthMbps(10);
 
         when(locationRepository.findBySlug("downtown-coffee")).thenReturn(Optional.of(location));
 
@@ -180,7 +181,7 @@ class PortalServiceTest {
         when(sessionRepository.save(any(GuestSession.class))).thenReturn(pendingSession);
 
         GatewayAuthResult authFail = GatewayAuthResult.failure("OPNsense connection timed out", 504, true, 25);
-        when(gatewayAdapter.authorizeSession(eq(502L), anyString(), anyString(), anyInt(), anyInt()))
+        when(gatewayAdapter.authorizeSession(eq(502L), anyString(), anyString(), anyInt()))
                 .thenReturn(authFail);
 
         GuestLoginRequest loginRequest = new GuestLoginRequest();
@@ -223,50 +224,18 @@ class PortalServiceTest {
     }
 
     @Test
-    void testAuthenticateGuest_CapacityLimitExceeded_ThrowsBadRequestException() {
-        WifiLocation location = new WifiLocation();
-        location.setId(1L);
-        location.setName("Nhà văn hóa Cát Bà");
-        location.setSlug("nvh-cat-ba");
-        location.setActive(true);
-        location.setMaxConcurrentUsers(30);
-
-        when(locationRepository.findBySlug("nvh-cat-ba")).thenReturn(Optional.of(location));
-
-        Device device = new Device("11:22:33:44:55:66", "192.168.1.50", "GuestPhone", "Mozilla", "Android");
-        when(deviceService.registerOrUpdateDevice(anyString(), anyString(), any())).thenReturn(device);
-
-        when(sessionRepository.countActiveSessionsByLocationExcludingMac(eq(1L), anyString(), any())).thenReturn(30L);
-
-        GuestLoginRequest loginRequest = new GuestLoginRequest();
-        loginRequest.setLocationSlug("nvh-cat-ba");
-        loginRequest.setMacAddress("11:22:33:44:55:66");
-        loginRequest.setConsentGiven(true);
-
-        BadRequestException ex = assertThrows(BadRequestException.class, () ->
-                portalService.authenticateGuest(loginRequest, new MockHttpServletRequest()));
-
-        assertTrue(ex.getMessage().contains("giới hạn tối đa (30/30 người kết nối)"));
-    }
-
-    @Test
     void testAuthenticateGuest_ReconnectingSameDevice_DoesNotSelfBlock() {
         WifiLocation location = new WifiLocation();
         location.setId(1L);
         location.setName("Nhà văn hóa Cát Bà");
         location.setSlug("nvh-cat-ba");
         location.setActive(true);
-        location.setMaxConcurrentUsers(1);
         location.setSessionDurationMinutes(60);
-        location.setMaxBandwidthMbps(20);
 
         when(locationRepository.findBySlug("nvh-cat-ba")).thenReturn(Optional.of(location));
 
         Device device = new Device("11:22:33:44:55:66", "192.168.1.50", "GuestPhone", "Mozilla", "Android");
         when(deviceService.registerOrUpdateDevice(anyString(), anyString(), any())).thenReturn(device);
-
-        // Other active sessions = 0 (because the 1 active session in the system belongs to this same MAC)
-        when(sessionRepository.countActiveSessionsByLocationExcludingMac(eq(1L), eq("11:22:33:44:55:66"), any())).thenReturn(0L);
 
         when(sessionRepository.save(any(GuestSession.class))).thenAnswer(invocation -> {
             GuestSession s = invocation.getArgument(0);
@@ -274,7 +243,7 @@ class PortalServiceTest {
             return s;
         });
 
-        when(gatewayAdapter.authorizeSession(anyLong(), anyString(), anyString(), anyInt(), anyInt()))
+        when(gatewayAdapter.authorizeSession(anyLong(), anyString(), anyString(), anyInt()))
                 .thenReturn(com.wificaptive.gateway.dto.GatewayAuthResult.success("GWN-REF-1", true, "OK", 50));
 
         GuestLoginRequest loginRequest = new GuestLoginRequest();
@@ -285,5 +254,23 @@ class PortalServiceTest {
         var resp = portalService.authenticateGuest(loginRequest, new MockHttpServletRequest());
         assertNotNull(resp);
         assertEquals(com.wificaptive.sessions.entity.SessionStatus.AUTHORIZED, resp.getStatus());
+    }
+
+    @Test
+    void testPortalInitDoesNotQuerySessionCapacity() {
+        WifiLocation location = new WifiLocation();
+        location.setId(1L);
+        location.setName("Nhà văn hóa Cát Bà");
+        location.setSlug("nvh-cat-ba");
+        location.setActive(true);
+
+        when(locationRepository.findBySlug("nvh-cat-ba")).thenReturn(Optional.of(location));
+        when(gatewayAdapter.getStatus()).thenReturn(new GatewayStatusDto());
+
+        var response = portalService.getPortalInit("nvh-cat-ba", new MockHttpServletRequest());
+
+        assertNotNull(response);
+        assertEquals("Nhà văn hóa Cát Bà", response.getLocation().getName());
+        verifyNoInteractions(sessionRepository);
     }
 }

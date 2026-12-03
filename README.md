@@ -5,7 +5,7 @@
 [![Spring Security](https://img.shields.io/badge/Security-Stateless%20JWT%20%2B%20RBAC-blue.svg?logo=springsecurity)](https://spring.io/projects/spring-security)
 [![Redis](https://img.shields.io/badge/Redis-Upstash%20Cloud%20TLS-red.svg?logo=redis)](https://upstash.com/)
 [![Database](https://img.shields.io/badge/Database-PostgreSQL%2016-336791.svg?logo=postgresql)](https://www.postgresql.org/)
-[![Flyway](https://img.shields.io/badge/Migrations-44%20Versions-c4170c.svg?logo=flyway)](https://flywaydb.org/)
+[![Flyway](https://img.shields.io/badge/Migrations-45%20Versions-c4170c.svg?logo=flyway)](https://flywaydb.org/)
 [![Object Storage](https://img.shields.io/badge/Storage-MinIO%20S3%20%2B%20ZIP%20Archive-c72c48.svg?logo=minio)](https://min.io/)
 [![OpenSearch](https://img.shields.io/badge/Search-OpenSearch%20%2F%20ES%20REST-005EB8.svg?logo=opensearch)](https://opensearch.org/)
 [![RADIUS](https://img.shields.io/badge/RADIUS-RFC%202865%20%7C%202866-green.svg)](https://freeradius.org/)
@@ -22,7 +22,7 @@ Hệ thống dịch vụ Backend xây dựng theo kiến trúc **Modular Monolit
 5. [Cấu Trúc Các Module Nghiệp Vụ](#-cấu-trúc-các-module-nghiệp-vụ)
 6. [Tích Hợp Thiết Bị Phần Cứng & Hạ Tầng Mạng](#-tích-hợp-thiết-bị-phần-cứng--hạ-tầng-mạng)
 7. [Danh Mục REST API Chuẩn Hóa](#-danh-mục-rest-api-chuẩn-hóa)
-8. [Cơ Sở Dữ Liệu & 44 Bản Migration Flyway (V1 – V44)](#-cơ-sở-dữ-liệu--44-bản-migration-flyway-v1--v44)
+8. [Cơ Sở Dữ Liệu & 45 Bản Migration Flyway (V1 – V45)](#-cơ-sở-dữ-liệu--45-bản-migration-flyway-v1--v45)
 9. [Hướng Dẫn Cấu Hình Biến Môi Trường & Khởi Chạy](#-hướng-dẫn-cấu-hình-biến-môi-trường--khởi-chạy)
 10. [Kiểm Thử Tự Động](#-kiểm-thử-tự-động)
 
@@ -130,7 +130,7 @@ Toàn bộ mã nguồn nằm tại package `com.wificaptive`:
 | **`network`** | Nhật ký 12 tháng (`access_logs_retention`), tích hợp `OpenSearchLogService` (async `_bulk`, `_search`, đồng bộ & dọn index tháng), `mac_blacklist`, `dns_domain_rules`. |
 | **`portal`** | Xử lý bẫy CNA HTTP `/portal`, phát truyền thông đa phương tiện, kiểm tra điều khoản, tạo link xem trước ký số. |
 | **`sessions`** | Máy trạng thái phiên công dân, đồng bộ 2 chiều phiên GWN Cloud (`SessionCleanupScheduler`), tính lưu lượng và đóng phiên hết hạn/nhàn rỗi. |
-| **`locations`** | Danh bạ 1.584 Nhà văn hóa gắn 114 Phường/Xã/Đặc khu, nhóm điểm, cấu hình hạn mức, Import/Export Excel 2 bước. |
+| **`locations`** | Danh bạ 1.584 Nhà văn hóa gắn 114 Phường/Xã/Đặc khu, nhóm điểm, cấu hình thời lượng phiên, Import/Export Excel 2 bước. |
 | **`devices`** | Quản lý Router GWN7002, Viettel Mesh AP theo cổng LAN GWN, đồng bộ GDMS Cloud, Agent Mesh tự đăng ký, đổi thiết bị. |
 | **`gateway`** | Adapter điều khiển biên (`GwnCloudGatewayAdapter`, `MockGatewayAdapter`), mở/ngắt tường lửa, nhật ký `gateway_transactions`. |
 | **`campaigns` / `surveys`** | Chiến dịch đa phương tiện (Banner/Gallery/Video) có quy trình trình/duyệt/từ chối và khảo sát rẽ nhánh. |
@@ -178,7 +178,7 @@ Toàn bộ mã nguồn nằm tại package `com.wificaptive`:
 
 ---
 
-## 🗄 Cơ Sở Dữ Liệu & 44 Bản Migration Flyway (V1 – V44)
+## 🗄 Cơ Sở Dữ Liệu & 45 Bản Migration Flyway (V1 – V45)
 
 | Nhóm Migration | Nội Dung Nghiệp Vụ Chính |
 |---|---|
@@ -187,6 +187,7 @@ Toàn bộ mã nguồn nằm tại package `com.wificaptive`:
 | **V24 – V32** | Xóa chiến dịch an toàn (`V24`), gallery đa phương tiện (`V25`), đổi mật khẩu bắt buộc (`V26`), chỉ mục hiệu năng (`V27`), đồng bộ thiết bị thực & dọn dữ liệu giả (`V28–V32`). |
 | **V33 – V43** | Chuẩn hóa cơ quan chủ quản **Sở KH&CN** (`V34`), cổng LAN GWN (`V37`, `V40`, `V41`), xóa thiết bị demo ảo (`V39`), chuẩn hóa RBAC 3 cấp (`V42`) và **cây địa bàn 2 cấp 114 Phường / Xã / Đặc khu theo NQ 1669** (`V43`). |
 | **V44** | Tạo bảng `log_archive_batches` (quản lý gói `.zip` MinIO) và `daily_location_session_stats` (tổng hợp phiên theo ngày phục vụ dọn DB hàng tháng không mất số liệu báo cáo). |
+| **V45** | Xóa cấu hình giới hạn client và băng thông giả định khỏi `wifi_locations`, cùng bảng chính sách băng thông không còn sử dụng. |
 
 ---
 

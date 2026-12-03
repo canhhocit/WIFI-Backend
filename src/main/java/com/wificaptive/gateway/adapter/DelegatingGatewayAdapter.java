@@ -56,8 +56,8 @@ public class DelegatingGatewayAdapter implements GatewayAdapter {
     }
 
     @Override
-    public GatewayAuthResult authorizeSession(Long sessionId, String macAddress, String ipAddress, Integer durationMinutes, Integer maxBandwidthMbps) {
-        return getActiveDelegate().authorizeSession(sessionId, macAddress, ipAddress, durationMinutes, maxBandwidthMbps);
+    public GatewayAuthResult authorizeSession(Long sessionId, String macAddress, String ipAddress, Integer durationMinutes) {
+        return getActiveDelegate().authorizeSession(sessionId, macAddress, ipAddress, durationMinutes);
     }
 
     @Override
