@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
@@ -20,6 +21,7 @@ public interface WifiLocationRepository extends JpaRepository<WifiLocation, Long
 
     /** Cache số cổng LAN ON + tổng cổng LAN của điểm, do scheduler nền ghi; tránh gọi GWN khi hiển thị danh sách. */
     @Modifying
+    @Transactional
     @Query("UPDATE WifiLocation l SET l.activeApCount = :on, l.apTotalCount = :total WHERE l.id = :id")
     void updateApCounts(@Param("id") Long id, @Param("on") Integer on, @Param("total") Integer total);
     Optional<WifiLocation> findBySlugAndDeletedFalse(String slug);

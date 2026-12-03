@@ -12,7 +12,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.Duration;
@@ -58,7 +57,6 @@ public class LocationApCountScheduler {
         lockService.runWithLock("scheduler:location-ap-count", Duration.ofMinutes(4), this::doRefreshLocationApCounts);
     }
 
-    @Transactional
     public void doRefreshLocationApCounts() {
         int updated = 0, unreachable = 0;
         for (NetworkDevice d : deviceRepository.findRouters()) {
@@ -75,7 +73,7 @@ public class LocationApCountScheduler {
                 locationRepository.updateApCounts(d.getLocationId(), on, total);
                 updated++;
             } catch (Exception e) {
-                log.debug("[LocationApCount] Lỗi đọc cổng router {} (điểm {}): {}", d.getMacAddress(), d.getLocationId(), e.getMessage());
+                log.warn("[LocationApCount] Lỗi xử lý router {} (điểm {}): {}", d.getMacAddress(), d.getLocationId(), e.getMessage());
             }
         }
         if (updated > 0 || unreachable > 0) {
