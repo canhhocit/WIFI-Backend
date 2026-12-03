@@ -53,48 +53,108 @@ ALTER TABLE surveys                      ADD COLUMN IF NOT EXISTS id_uuid UUID;
 ALTER TABLE survey_questions             ADD COLUMN IF NOT EXISTS id_uuid UUID;
 ALTER TABLE survey_branching_rules       ADD COLUMN IF NOT EXISTS id_uuid UUID;
 ALTER TABLE survey_responses             ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE device_telemetry_metrics     ADD COLUMN IF NOT EXISTS id_uuid UUID;
+ALTER TABLE alert_rules                  ADD COLUMN IF NOT EXISTS id_uuid UUID;
 
 -- =============================================================================
--- STEP 1b-pre: Drop all PK constraints BEFORE bulk UPDATE to prevent any
---              identity-sequence or HOT-update conflicts during the fill phase.
---              PK constraints are re-added in STEP 8 after the rename is done.
+-- STEP 1b-pre: Drop ALL FK constraints first (they block PK drops),
+--              then drop all PK constraints with CASCADE.
+--              Must be done before bulk UPDATE to avoid identity-sequence conflicts.
+--              All constraints are re-added in STEP 8 and STEP 9.
 -- =============================================================================
 
-ALTER TABLE admin_users                  DROP CONSTRAINT IF EXISTS admin_users_pkey;
-ALTER TABLE wifi_locations               DROP CONSTRAINT IF EXISTS wifi_locations_pkey;
-ALTER TABLE devices                      DROP CONSTRAINT IF EXISTS devices_pkey;
-ALTER TABLE guest_sessions               DROP CONSTRAINT IF EXISTS guest_sessions_pkey;
-ALTER TABLE gateway_transactions         DROP CONSTRAINT IF EXISTS gateway_transactions_pkey;
-ALTER TABLE audit_events                 DROP CONSTRAINT IF EXISTS audit_events_pkey;
-ALTER TABLE administrative_units         DROP CONSTRAINT IF EXISTS administrative_units_pkey;
-ALTER TABLE campaigns                    DROP CONSTRAINT IF EXISTS campaigns_pkey;
-ALTER TABLE campaign_approvals           DROP CONSTRAINT IF EXISTS campaign_approvals_pkey;
-ALTER TABLE network_devices              DROP CONSTRAINT IF EXISTS network_devices_pkey;
-ALTER TABLE device_swap_logs             DROP CONSTRAINT IF EXISTS device_swap_logs_pkey;
-ALTER TABLE location_groups              DROP CONSTRAINT IF EXISTS location_groups_pkey;
-ALTER TABLE access_logs_retention        DROP CONSTRAINT IF EXISTS access_logs_retention_pkey;
-ALTER TABLE mac_blacklist                DROP CONSTRAINT IF EXISTS mac_blacklist_pkey;
-ALTER TABLE dns_domain_rules             DROP CONSTRAINT IF EXISTS dns_domain_rules_pkey;
-ALTER TABLE citizen_issue_reports        DROP CONSTRAINT IF EXISTS citizen_issue_reports_pkey;
-ALTER TABLE incident_tickets             DROP CONSTRAINT IF EXISTS incident_tickets_pkey;
-ALTER TABLE incident_updates             DROP CONSTRAINT IF EXISTS incident_updates_pkey;
-ALTER TABLE role_permissions             DROP CONSTRAINT IF EXISTS role_permissions_pkey;
-ALTER TABLE system_settings              DROP CONSTRAINT IF EXISTS system_settings_pkey;
-ALTER TABLE log_archive_batches          DROP CONSTRAINT IF EXISTS log_archive_batches_pkey;
-ALTER TABLE daily_location_session_stats DROP CONSTRAINT IF EXISTS daily_location_session_stats_pkey;
-ALTER TABLE government_report_history    DROP CONSTRAINT IF EXISTS government_report_history_pkey;
-ALTER TABLE portal_templates             DROP CONSTRAINT IF EXISTS portal_templates_pkey;
-ALTER TABLE portal_template_versions     DROP CONSTRAINT IF EXISTS portal_template_versions_pkey;
-ALTER TABLE remembered_devices           DROP CONSTRAINT IF EXISTS remembered_devices_pkey;
-ALTER TABLE surveys                      DROP CONSTRAINT IF EXISTS surveys_pkey;
-ALTER TABLE survey_questions             DROP CONSTRAINT IF EXISTS survey_questions_pkey;
-ALTER TABLE survey_branching_rules       DROP CONSTRAINT IF EXISTS survey_branching_rules_pkey;
-ALTER TABLE survey_responses             DROP CONSTRAINT IF EXISTS survey_responses_pkey;
-
--- Also drop FK constraints that reference PKs we just dropped (Step 4 moved up)
+-- Drop ALL FK constraints that reference any PK we are about to drop
+-- guest_sessions FKs
 ALTER TABLE guest_sessions         DROP CONSTRAINT IF EXISTS guest_sessions_location_id_fkey;
 ALTER TABLE guest_sessions         DROP CONSTRAINT IF EXISTS guest_sessions_device_id_fkey;
+-- gateway_transactions FKs
 ALTER TABLE gateway_transactions   DROP CONSTRAINT IF EXISTS gateway_transactions_session_id_fkey;
+-- network_devices FKs
+ALTER TABLE network_devices        DROP CONSTRAINT IF EXISTS network_devices_location_id_fkey;
+-- device_swap_logs FKs
+ALTER TABLE device_swap_logs       DROP CONSTRAINT IF EXISTS device_swap_logs_location_id_fkey;
+ALTER TABLE device_swap_logs       DROP CONSTRAINT IF EXISTS device_swap_logs_old_device_id_fkey;
+ALTER TABLE device_swap_logs       DROP CONSTRAINT IF EXISTS device_swap_logs_new_device_id_fkey;
+-- device_telemetry_metrics FKs (bảng này bị bỏ sót trong phiên bản V48 trước)
+ALTER TABLE device_telemetry_metrics DROP CONSTRAINT IF EXISTS device_telemetry_metrics_device_id_fkey;
+ALTER TABLE device_telemetry_metrics DROP CONSTRAINT IF EXISTS device_telemetry_metrics_location_id_fkey;
+-- campaigns FKs
+ALTER TABLE campaigns              DROP CONSTRAINT IF EXISTS campaigns_target_location_id_fkey;
+ALTER TABLE campaigns              DROP CONSTRAINT IF EXISTS campaigns_target_admin_unit_id_fkey;
+-- campaign_approvals FKs
+ALTER TABLE campaign_approvals     DROP CONSTRAINT IF EXISTS campaign_approvals_campaign_id_fkey;
+-- surveys FKs
+ALTER TABLE surveys                DROP CONSTRAINT IF EXISTS surveys_campaign_id_fkey;
+-- survey_questions FKs
+ALTER TABLE survey_questions       DROP CONSTRAINT IF EXISTS survey_questions_survey_id_fkey;
+-- survey_branching_rules FKs
+ALTER TABLE survey_branching_rules DROP CONSTRAINT IF EXISTS survey_branching_rules_question_id_fkey;
+ALTER TABLE survey_branching_rules DROP CONSTRAINT IF EXISTS survey_branching_rules_next_question_id_fkey;
+-- survey_responses FKs
+ALTER TABLE survey_responses       DROP CONSTRAINT IF EXISTS survey_responses_survey_id_fkey;
+ALTER TABLE survey_responses       DROP CONSTRAINT IF EXISTS survey_responses_location_id_fkey;
+-- citizen_issue_reports FKs
+ALTER TABLE citizen_issue_reports  DROP CONSTRAINT IF EXISTS citizen_issue_reports_location_id_fkey;
+ALTER TABLE citizen_issue_reports  DROP CONSTRAINT IF EXISTS citizen_issue_reports_incident_ticket_id_fkey;
+-- incident_tickets FKs
+ALTER TABLE incident_tickets       DROP CONSTRAINT IF EXISTS incident_tickets_location_id_fkey;
+ALTER TABLE incident_tickets       DROP CONSTRAINT IF EXISTS incident_tickets_device_id_fkey;
+-- incident_updates FKs
+ALTER TABLE incident_updates       DROP CONSTRAINT IF EXISTS incident_updates_ticket_id_fkey;
+-- portal_template_versions FKs
+ALTER TABLE portal_template_versions DROP CONSTRAINT IF EXISTS portal_template_versions_template_id_fkey;
+-- access_logs_retention FKs
+ALTER TABLE access_logs_retention  DROP CONSTRAINT IF EXISTS access_logs_retention_session_id_fkey;
+ALTER TABLE access_logs_retention  DROP CONSTRAINT IF EXISTS access_logs_retention_location_id_fkey;
+-- daily_location_session_stats FKs
+ALTER TABLE daily_location_session_stats DROP CONSTRAINT IF EXISTS daily_location_session_stats_location_id_fkey;
+-- admin_users FKs
+ALTER TABLE admin_users            DROP CONSTRAINT IF EXISTS admin_users_admin_unit_id_fkey;
+-- location_group_members FKs
+ALTER TABLE location_group_members DROP CONSTRAINT IF EXISTS fk_group_member_location;
+ALTER TABLE location_group_members DROP CONSTRAINT IF EXISTS fk_group_member_group;
+ALTER TABLE location_group_members DROP CONSTRAINT IF EXISTS fk_lgm_location;
+ALTER TABLE location_group_members DROP CONSTRAINT IF EXISTS fk_lgm_group;
+-- administrative_units self-ref FKs
+ALTER TABLE administrative_units   DROP CONSTRAINT IF EXISTS fk_au_parent;
+ALTER TABLE administrative_units   DROP CONSTRAINT IF EXISTS administrative_units_parent_id_fkey;
+ALTER TABLE administrative_units   DROP CONSTRAINT IF EXISTS administrative_units_merged_to_id_fkey;
+-- wifi_locations FK to administrative_units
+ALTER TABLE wifi_locations         DROP CONSTRAINT IF EXISTS wifi_locations_admin_unit_id_fkey;
+
+-- Now drop all PK constraints using CASCADE to catch any remaining dependents
+ALTER TABLE admin_users                  DROP CONSTRAINT IF EXISTS admin_users_pkey CASCADE;
+ALTER TABLE wifi_locations               DROP CONSTRAINT IF EXISTS wifi_locations_pkey CASCADE;
+ALTER TABLE devices                      DROP CONSTRAINT IF EXISTS devices_pkey CASCADE;
+ALTER TABLE guest_sessions               DROP CONSTRAINT IF EXISTS guest_sessions_pkey CASCADE;
+ALTER TABLE gateway_transactions         DROP CONSTRAINT IF EXISTS gateway_transactions_pkey CASCADE;
+ALTER TABLE audit_events                 DROP CONSTRAINT IF EXISTS audit_events_pkey CASCADE;
+ALTER TABLE administrative_units         DROP CONSTRAINT IF EXISTS administrative_units_pkey CASCADE;
+ALTER TABLE campaigns                    DROP CONSTRAINT IF EXISTS campaigns_pkey CASCADE;
+ALTER TABLE campaign_approvals           DROP CONSTRAINT IF EXISTS campaign_approvals_pkey CASCADE;
+ALTER TABLE network_devices              DROP CONSTRAINT IF EXISTS network_devices_pkey CASCADE;
+ALTER TABLE device_swap_logs             DROP CONSTRAINT IF EXISTS device_swap_logs_pkey CASCADE;
+ALTER TABLE location_groups              DROP CONSTRAINT IF EXISTS location_groups_pkey CASCADE;
+ALTER TABLE access_logs_retention        DROP CONSTRAINT IF EXISTS access_logs_retention_pkey CASCADE;
+ALTER TABLE mac_blacklist                DROP CONSTRAINT IF EXISTS mac_blacklist_pkey CASCADE;
+ALTER TABLE dns_domain_rules             DROP CONSTRAINT IF EXISTS dns_domain_rules_pkey CASCADE;
+ALTER TABLE citizen_issue_reports        DROP CONSTRAINT IF EXISTS citizen_issue_reports_pkey CASCADE;
+ALTER TABLE incident_tickets             DROP CONSTRAINT IF EXISTS incident_tickets_pkey CASCADE;
+ALTER TABLE incident_updates             DROP CONSTRAINT IF EXISTS incident_updates_pkey CASCADE;
+ALTER TABLE role_permissions             DROP CONSTRAINT IF EXISTS role_permissions_pkey CASCADE;
+ALTER TABLE system_settings              DROP CONSTRAINT IF EXISTS system_settings_pkey CASCADE;
+ALTER TABLE log_archive_batches          DROP CONSTRAINT IF EXISTS log_archive_batches_pkey CASCADE;
+ALTER TABLE daily_location_session_stats DROP CONSTRAINT IF EXISTS daily_location_session_stats_pkey CASCADE;
+ALTER TABLE government_report_history    DROP CONSTRAINT IF EXISTS government_report_history_pkey CASCADE;
+ALTER TABLE portal_templates             DROP CONSTRAINT IF EXISTS portal_templates_pkey CASCADE;
+ALTER TABLE portal_template_versions     DROP CONSTRAINT IF EXISTS portal_template_versions_pkey CASCADE;
+ALTER TABLE remembered_devices           DROP CONSTRAINT IF EXISTS remembered_devices_pkey CASCADE;
+ALTER TABLE surveys                      DROP CONSTRAINT IF EXISTS surveys_pkey CASCADE;
+ALTER TABLE survey_questions             DROP CONSTRAINT IF EXISTS survey_questions_pkey CASCADE;
+ALTER TABLE survey_branching_rules       DROP CONSTRAINT IF EXISTS survey_branching_rules_pkey CASCADE;
+ALTER TABLE survey_responses             DROP CONSTRAINT IF EXISTS survey_responses_pkey CASCADE;
+ALTER TABLE device_telemetry_metrics     DROP CONSTRAINT IF EXISTS device_telemetry_metrics_pkey CASCADE;
+ALTER TABLE alert_rules                  DROP CONSTRAINT IF EXISTS alert_rules_pkey CASCADE;
 
 -- =============================================================================
 -- STEP 1b: Populate id_uuid + enforce NOT NULL (2-phase: add nullable, fill, then
@@ -131,6 +191,8 @@ UPDATE surveys                      SET id_uuid = gen_random_uuid() WHERE id_uui
 UPDATE survey_questions             SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
 UPDATE survey_branching_rules       SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
 UPDATE survey_responses             SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE device_telemetry_metrics     SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
+UPDATE alert_rules                  SET id_uuid = gen_random_uuid() WHERE id_uuid IS NULL;
 
 ALTER TABLE admin_users                  ALTER COLUMN id_uuid SET NOT NULL;
 ALTER TABLE wifi_locations               ALTER COLUMN id_uuid SET NOT NULL;
@@ -162,6 +224,8 @@ ALTER TABLE surveys                      ALTER COLUMN id_uuid SET NOT NULL;
 ALTER TABLE survey_questions             ALTER COLUMN id_uuid SET NOT NULL;
 ALTER TABLE survey_branching_rules       ALTER COLUMN id_uuid SET NOT NULL;
 ALTER TABLE survey_responses             ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE device_telemetry_metrics     ALTER COLUMN id_uuid SET NOT NULL;
+ALTER TABLE alert_rules                  ALTER COLUMN id_uuid SET NOT NULL;
 
 -- =============================================================================
 -- STEP 2: Add UUID FK columns for all bare FK Long columns
@@ -176,6 +240,10 @@ ALTER TABLE gateway_transactions ADD COLUMN IF NOT EXISTS session_id_uuid UUID;
 
 -- network_devices
 ALTER TABLE network_devices ADD COLUMN IF NOT EXISTS location_id_uuid UUID;
+
+-- device_telemetry_metrics (bảng bị bỏ sót - thêm vào)
+ALTER TABLE device_telemetry_metrics ADD COLUMN IF NOT EXISTS device_id_uuid   UUID;
+ALTER TABLE device_telemetry_metrics ADD COLUMN IF NOT EXISTS location_id_uuid UUID;
 
 -- device_swap_logs
 ALTER TABLE device_swap_logs ADD COLUMN IF NOT EXISTS location_id_uuid UUID;
@@ -257,6 +325,17 @@ UPDATE network_devices nd
    SET location_id_uuid = wl.id_uuid
   FROM wifi_locations wl
  WHERE nd.location_id = wl.id;
+
+-- device_telemetry_metrics FK (bảng bị bỏ sót - thêm vào)
+UPDATE device_telemetry_metrics dtm
+   SET device_id_uuid = nd.id_uuid
+  FROM network_devices nd
+ WHERE dtm.device_id = nd.id;
+
+UPDATE device_telemetry_metrics dtm
+   SET location_id_uuid = wl.id_uuid
+  FROM wifi_locations wl
+ WHERE dtm.location_id = wl.id;
 
 -- device_swap_logs FK
 UPDATE device_swap_logs dsl
@@ -432,6 +511,8 @@ ALTER TABLE surveys                      DROP COLUMN id; ALTER TABLE surveys    
 ALTER TABLE survey_questions             DROP COLUMN id; ALTER TABLE survey_questions             RENAME COLUMN id_uuid TO id;
 ALTER TABLE survey_branching_rules       DROP COLUMN id; ALTER TABLE survey_branching_rules       RENAME COLUMN id_uuid TO id;
 ALTER TABLE survey_responses             DROP COLUMN id; ALTER TABLE survey_responses             RENAME COLUMN id_uuid TO id;
+ALTER TABLE device_telemetry_metrics     DROP COLUMN id; ALTER TABLE device_telemetry_metrics     RENAME COLUMN id_uuid TO id;
+ALTER TABLE alert_rules                  DROP COLUMN id; ALTER TABLE alert_rules                  RENAME COLUMN id_uuid TO id;
 
 -- =============================================================================
 -- STEP 7: Drop old BIGINT FK columns, rename UUID FK columns
@@ -450,6 +531,12 @@ ALTER TABLE gateway_transactions RENAME COLUMN session_id_uuid TO session_id;
 -- network_devices
 ALTER TABLE network_devices DROP COLUMN location_id;
 ALTER TABLE network_devices RENAME COLUMN location_id_uuid TO location_id;
+
+-- device_telemetry_metrics (bảng bị bỏ sót - thêm vào)
+ALTER TABLE device_telemetry_metrics DROP COLUMN IF EXISTS device_id;
+ALTER TABLE device_telemetry_metrics RENAME COLUMN device_id_uuid TO device_id;
+ALTER TABLE device_telemetry_metrics DROP COLUMN IF EXISTS location_id;
+ALTER TABLE device_telemetry_metrics RENAME COLUMN location_id_uuid TO location_id;
 
 -- device_swap_logs
 ALTER TABLE device_swap_logs DROP COLUMN location_id;
@@ -565,6 +652,8 @@ ALTER TABLE surveys                      ADD PRIMARY KEY (id);
 ALTER TABLE survey_questions             ADD PRIMARY KEY (id);
 ALTER TABLE survey_branching_rules       ADD PRIMARY KEY (id);
 ALTER TABLE survey_responses             ADD PRIMARY KEY (id);
+ALTER TABLE device_telemetry_metrics     ADD PRIMARY KEY (id);
+ALTER TABLE alert_rules                  ADD PRIMARY KEY (id);
 
 -- =============================================================================
 -- STEP 9: Re-add FOREIGN KEY constraints
@@ -579,6 +668,18 @@ ALTER TABLE gateway_transactions
 
 ALTER TABLE network_devices
     ADD CONSTRAINT fk_nd_location FOREIGN KEY (location_id) REFERENCES wifi_locations(id);
+
+ALTER TABLE device_telemetry_metrics
+    ADD CONSTRAINT fk_dtm_device   FOREIGN KEY (device_id)   REFERENCES network_devices(id),
+    ADD CONSTRAINT fk_dtm_location FOREIGN KEY (location_id) REFERENCES wifi_locations(id);
+
+ALTER TABLE device_swap_logs
+    ADD CONSTRAINT fk_dsl_location   FOREIGN KEY (location_id)   REFERENCES wifi_locations(id),
+    ADD CONSTRAINT fk_dsl_old_device FOREIGN KEY (old_device_id) REFERENCES network_devices(id),
+    ADD CONSTRAINT fk_dsl_new_device FOREIGN KEY (new_device_id) REFERENCES network_devices(id);
+
+ALTER TABLE wifi_locations
+    ADD CONSTRAINT fk_wl_admin_unit FOREIGN KEY (admin_unit_id) REFERENCES administrative_units(id);
 
 ALTER TABLE administrative_units
     ADD CONSTRAINT fk_au_parent FOREIGN KEY (parent_id) REFERENCES administrative_units(id);
@@ -664,3 +765,5 @@ ALTER TABLE surveys                      ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE survey_questions             ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE survey_branching_rules       ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE survey_responses             ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE device_telemetry_metrics     ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE alert_rules                  ALTER COLUMN id DROP DEFAULT;
