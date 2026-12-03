@@ -74,6 +74,7 @@ minio:
   public-url: ${MINIO_PUBLIC_URL:https://media-wifi.haiphong.gov.vn/wifi-haiphong}
 
 app:
+  deployment-site: ${WIFI_DEPLOYMENT_SITE:DC}
   gateway:
     gwn-cloud:
       sync-interval-ms: ${GWN_CLOUD_SYNC_INTERVAL_MS:300000}

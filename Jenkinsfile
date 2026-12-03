@@ -122,6 +122,12 @@ try:
 
     print("==> Restart wifi-backend.service tren dc-app-01")
     app_script = f"""set -e
+install -d -m 755 /etc/systemd/system/wifi-backend.service.d
+cat > /etc/systemd/system/wifi-backend.service.d/20-deployment-site.conf <<'EOF'
+[Service]
+Environment=WIFI_DEPLOYMENT_SITE=DC
+EOF
+systemctl daemon-reload
 cp /opt/wifi-portal/wifi-captive-backend-1.0.0-SNAPSHOT.jar /opt/wifi-portal/wifi-captive-backend-1.0.0-SNAPSHOT.jar.bak-jenkins-{build_num}
 systemctl stop wifi-backend.service
 mv {remote_vm_jar} /opt/wifi-portal/wifi-captive-backend-1.0.0-SNAPSHOT.jar
