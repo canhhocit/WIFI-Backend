@@ -192,19 +192,18 @@ PYEOF
                                 dc-out/app.jar \
                                 "${DR_USER}@${DR_JUMP_HOST}:/tmp/dr_be_${BUILD_NUMBER}.jar"
 
-                            cat <<'PYEOF' | awk '{
-                                gsub(/__DRAPP__/, ENVIRON["DR_APP_HOST"]);
-                                gsub(/__BUILD__/, ENVIRON["BUILD_NUMBER"]);
-                                print
-                            }' | SSHPASS="$DR_PASS" sshpass -e \
+                            # Truyền DR_APP_HOST và BUILD_NUMBER qua dòng đầu stdin: "DRAPP=x BUILD=y"
+                            PYEOF_ARGS="${DR_APP_HOST} ${BUILD_NUMBER}"
+                            { echo "$PYEOF_ARGS"; cat <<'PYEOF'; } | SSHPASS="$DR_PASS" sshpass -e \
                                 ssh -T -p "${DR_JUMP_PORT}" \
                                 -o StrictHostKeyChecking=no \
                                 -o ConnectTimeout=10 \
                                 "${DR_USER}@${DR_JUMP_HOST}" "python3 -"
 import hashlib, os, re, subprocess, sys
 
-dr_app = "__DRAPP__"
-build_num = "__BUILD__"
+_args = sys.stdin.readline().split()
+dr_app = _args[0]
+build_num = _args[1]
 host_jar = f"/tmp/dr_be_{build_num}.jar"
 app_jar = f"/tmp/wifi-backend-jenkins-{build_num}.jar"
 marker = "/opt/wifi-dr-kvm/.dr_active"
