@@ -170,13 +170,13 @@ class GuestSessionServiceTest {
         when(cloudAdapter.fetchClientInfoFromCloud("a0-51-0b-30-8c-98"))
                 .thenReturn(new com.wificaptive.gateway.dto.GwnClientLiveStatus(
                         true, true, false, "A0:51:0B:30:8C:98", "DESKTOP-GNQ6SIQ", "192.168.80.137",
-                        "Windows", UUID.fromString("00000000-0000-0000-0000-000041093914"), UUID.fromString("00000000-0000-0000-0000-000059607655"), "EC:74:D7:98:B0:42", now.minusSeconds(120), true));
+                        "Windows", 410939140L, 59607655L, "EC:74:D7:98:B0:42", now.minusSeconds(120), true));
         when(cloudAdapter.fetchClientInfoFromCloud("02:4b:e0:42:62:48"))
                 .thenReturn(com.wificaptive.gateway.dto.GwnClientLiveStatus.notFound("02:4B:E0:42:62:48"));
         when(cloudAdapter.fetchClientInfoFromCloud("5a-8a-27-70-52-15"))
                 .thenReturn(new com.wificaptive.gateway.dto.GwnClientLiveStatus(
                         true, true, false, "5A:8A:27:70:52:15", "", "192.168.80.208",
-                        "iOS", UUID.fromString("00000000-0000-0000-0000-000008800805"), UUID.fromString("00000000-0000-0000-0000-000004355120"), "EC:74:D7:98:B0:42", now.minusSeconds(2400), true));
+                        "iOS", 88008050L, 43551200L, "EC:74:D7:98:B0:42", now.minusSeconds(2400), true));
         when(cloudAdapter.fetchClientInfoFromCloud("aa-bb-cc-dd-ee-ff"))
                 .thenReturn(com.wificaptive.gateway.dto.GwnClientLiveStatus.unreachable("AA:BB:CC:DD:EE:FF"));
 
@@ -259,7 +259,7 @@ class GuestSessionServiceTest {
         when(cloudAdapter.fetchClientInfoFromCloud("a0-51-0b-30-8c-98"))
                 .thenReturn(new com.wificaptive.gateway.dto.GwnClientLiveStatus(
                         true, true, false, "A0:51:0B:30:8C:98", "DESKTOP-GNQ6SIQ", "192.168.80.137",
-                        "Windows", UUID.fromString("00000000-0000-0000-0000-000099464038"), UUID.fromString("00000000-0000-0000-0000-000133353740"), "EC:74:D7:98:B0:42", now.minusSeconds(14400), true, true));
+                        "Windows", 994640380L, 1333537400L, "EC:74:D7:98:B0:42", now.minusSeconds(14400), true, true));
         when(cloudAdapter.fetchClientInfoFromCloud("11-22-33-44-55-66"))
                 .thenReturn(new com.wificaptive.gateway.dto.GwnClientLiveStatus(
                         true, true, false, "11:22:33:44:55:66", "Phone", "192.168.80.199",

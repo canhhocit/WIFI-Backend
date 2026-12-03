@@ -100,7 +100,7 @@ class CampaignServiceTest {
         locationP5.setId(locationP5Id);
         locationP5.setTitle("Chiến dịch Nhà Văn Hóa Thượng Lý (P5)");
         locationP5.setPriority(5);
-        locationP5.setTargetLocationId(100L);
+        locationP5.setTargetLocationId(UUID.fromString("00000000-0000-0000-0000-000000000100"));
 
         // Simulated repository ordered by priority ASC: P1 (priority 1) comes first, then P5, then P10
         when(campaignRepository.findActiveApprovedCampaigns(any(Instant.class)))
@@ -149,7 +149,7 @@ class CampaignServiceTest {
         Campaign districtCampaign = new Campaign();
         districtCampaign.setId(districtCampaignId);
         districtCampaign.setTitle("Chiến dịch Quận Hồng Bàng (Cấp 2)");
-        districtCampaign.setTargetAdminUnitId(2L);
+        districtCampaign.setTargetAdminUnitId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
         districtCampaign.setPriority(2);
 
         Campaign cityWideCampaign = new Campaign();

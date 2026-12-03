@@ -1,5 +1,7 @@
 package com.wificaptive.settings;
 
+import java.util.UUID;
+
 import com.wificaptive.audit.service.AuditService;
 import com.wificaptive.settings.dto.UpdateRolePermissionRequest;
 import com.wificaptive.settings.entity.RolePermission;
@@ -53,7 +55,7 @@ class RolePermissionServiceTest {
     @Test
     void hasPermissionCachesDatabaseLookupAndInvalidatesOnUpdate() {
         RolePermission viewOnly = new RolePermission("ROLE_COMMUNE_OFFICER", "DEVICES", true, false, false, false, false);
-        viewOnly.setId(1L);
+        viewOnly.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         when(repository.findByRoleNameAndModuleName("ROLE_COMMUNE_OFFICER", "DEVICES"))
                 .thenReturn(Optional.of(viewOnly));
 
@@ -63,7 +65,7 @@ class RolePermissionServiceTest {
         verify(repository, times(1)).findByRoleNameAndModuleName("ROLE_COMMUNE_OFFICER", "DEVICES");
 
         RolePermission updated = new RolePermission("ROLE_COMMUNE_OFFICER", "DEVICES", true, false, true, false, false);
-        updated.setId(1L);
+        updated.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         when(repository.save(any(RolePermission.class))).thenReturn(updated);
 
         UpdateRolePermissionRequest req = new UpdateRolePermissionRequest();

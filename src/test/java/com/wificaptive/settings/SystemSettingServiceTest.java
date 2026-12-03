@@ -1,5 +1,7 @@
 package com.wificaptive.settings;
 
+import java.util.UUID;
+
 import com.wificaptive.audit.service.AuditService;
 import com.wificaptive.settings.dto.SystemSettingDto;
 import com.wificaptive.settings.dto.UpdateSystemSettingRequest;
@@ -38,7 +40,7 @@ class SystemSettingServiceTest {
     @Test
     void testGetAllSettings() {
         SystemSetting s1 = new SystemSetting("ntp_server", "vn.pool.ntp.org", "NTP Server", "NETWORK");
-        s1.setId(1L);
+        s1.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         when(repository.findAll()).thenReturn(List.of(s1));
 
         List<SystemSettingDto> list = service.getAllSettings();
@@ -50,7 +52,7 @@ class SystemSettingServiceTest {
     @Test
     void testUpdateSetting_Success() {
         SystemSetting s1 = new SystemSetting("max_failed_logins", "5", "Max logins", "SECURITY");
-        s1.setId(2L);
+        s1.setId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
         when(repository.findBySettingKey("max_failed_logins")).thenReturn(Optional.of(s1));
         when(repository.save(any(SystemSetting.class))).thenAnswer(i -> i.getArgument(0));
 

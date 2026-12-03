@@ -32,7 +32,7 @@ class GovernmentReportPdfServiceTest {
             long sessions = (i == 0) ? 103 : (i == 7) ? 8 : (i == 13) ? 1 : 0;
             double data = (i == 0) ? 0.17 : (i == 7) ? 0.01 : 0.0;
             double avail = (online > 0) ? (i == 7 ? 66.7 : 100.0) : 100.0;
-            districts.add(new DistrictStatDto((long)(i + 1), distNames[i], planned[i], online, avail, sessions, data, 0, 100.0));
+            districts.add(new DistrictStatDto(UUID.fromString(String.format("00000000-0000-0000-0000-%012d", i + 1)), distNames[i], planned[i], online, avail, sessions, data, 0, 100.0));
         }
 
         GovernmentReportDto dto = new GovernmentReportDto(
@@ -43,7 +43,7 @@ class GovernmentReportPdfServiceTest {
                 1584,
                 4,
                 80.0,
-                UUID.fromString("00000000-0000-0000-0000-000000000112"),
+                112L,
                 0.18,
                 96.5,
                 0,

@@ -102,11 +102,11 @@ public class Campaign {
     public String getActionUrl() { return actionUrl; }
     public void setActionUrl(String actionUrl) { this.actionUrl = actionUrl; }
 
-    public Long getTargetAdminUnitId() { return targetAdminUnitId; }
-    public void setTargetAdminUnitId(Long targetAdminUnitId) { this.targetAdminUnitId = targetAdminUnitId; }
+    public UUID getTargetAdminUnitId() { return targetAdminUnitId; }
+    public void setTargetAdminUnitId(UUID targetAdminUnitId) { this.targetAdminUnitId = targetAdminUnitId; }
 
-    public Long getTargetLocationId() { return targetLocationId; }
-    public void setTargetLocationId(Long targetLocationId) { this.targetLocationId = targetLocationId; }
+    public UUID getTargetLocationId() { return targetLocationId; }
+    public void setTargetLocationId(UUID targetLocationId) { this.targetLocationId = targetLocationId; }
 
     public int getPriority() { return priority; }
     public void setPriority(int priority) { this.priority = priority; }
