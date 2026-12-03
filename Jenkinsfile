@@ -183,176 +183,113 @@ PYEOF
                     )]) {
                         sh '''
                             set -eu
-                            export DR_B64_PW
-                            DR_B64_PW=$(printf '%s' "$DR_PASS" | base64 | tr -d '\\n')
+
+                            # Copy JAR tới DR jump host trước (dùng sshpass vì credential là password)
+                            SSHPASS="$DR_PASS" sshpass -e scp \
+                                -P "${DR_JUMP_PORT}" \
+                                -o StrictHostKeyChecking=no \
+                                -o ConnectTimeout=10 \
+                                dc-out/app.jar \
+                                "${DR_USER}@${DR_JUMP_HOST}:/tmp/dr_be_${BUILD_NUMBER}.jar"
 
                             cat <<'PYEOF' | awk '{
-                                gsub(/__DR_B64_PW__/, ENVIRON["DR_B64_PW"]);
-                                gsub(/__DRUSER__/, ENVIRON["DR_USER"]);
-                                gsub(/__DRHOST__/, ENVIRON["DR_JUMP_HOST"]);
-                                gsub(/__DRPORT__/, ENVIRON["DR_JUMP_PORT"]);
                                 gsub(/__DRAPP__/, ENVIRON["DR_APP_HOST"]);
                                 gsub(/__BUILD__/, ENVIRON["BUILD_NUMBER"]);
                                 print
-                            }' | python3 -
-import base64, hashlib, os, subprocess, sys, tempfile
+                            }' | SSHPASS="$DR_PASS" sshpass -e \
+                                ssh -T -p "${DR_JUMP_PORT}" \
+                                -o StrictHostKeyChecking=no \
+                                -o ConnectTimeout=10 \
+                                "${DR_USER}@${DR_JUMP_HOST}" "python3 -"
+import hashlib, os, re, subprocess, sys
 
-password = base64.b64decode("__DR_B64_PW__").decode("utf-8")
-dr_user = "__DRUSER__"
-dr_host = "__DRHOST__"
-dr_port = "__DRPORT__"
 dr_app = "__DRAPP__"
 build_num = "__BUILD__"
 host_jar = f"/tmp/dr_be_{build_num}.jar"
 app_jar = f"/tmp/wifi-backend-jenkins-{build_num}.jar"
-
-fd, askpass = tempfile.mkstemp(prefix="dr_askpass_")
-os.write(fd, b'#!/bin/sh\\nprintf "%s\\n" "$DR_ASKPASS_PW"\\n')
-os.close(fd)
-os.chmod(askpass, 0o700)
-env = os.environ.copy()
-env.update({
-    "DR_ASKPASS_PW": password,
-    "SSH_ASKPASS": askpass,
-    "SSH_ASKPASS_REQUIRE": "force",
-    "DISPLAY": "none",
-})
-
-def run(command, *, input_data=None, check=True):
-    result = subprocess.run(
-        command, input=input_data, stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT, env=env, timeout=300
-    )
-    sys.stdout.buffer.write(result.stdout)
-    if check and result.returncode:
-        raise SystemExit(result.returncode)
-    return result
-
-def ssh_options():
-    return [
-        "-o", "StrictHostKeyChecking=no",
-        "-o", "ConnectTimeout=10",
-        "-o", "PreferredAuthentications=password,keyboard-interactive",
-        "-o", "PubkeyAuthentication=no",
-    ]
-
-try:
-    source_hash = hashlib.sha256()
-    with open("dc-out/app.jar", "rb") as artifact:
-        for chunk in iter(lambda: artifact.read(1024 * 1024), b""):
-            source_hash.update(chunk)
-    expected_hash = source_hash.hexdigest()
-    target = f"{dr_user}@{dr_host}"
-    options = ssh_options()
-
-    run([
-        "scp", "-P", dr_port, *options,
-        "dc-out/app.jar", f"{target}:{host_jar}"
-    ])
-
-    remote_program = r"""import os, re, subprocess, sys
-
-password = os.environ["DR_SUDO_PW"]
-app_host = "__DRAPP__"
-host_jar = "__HOSTJAR__"
-app_jar = "__APPJAR__"
-build_num = "__BUILD__"
-expected_hash = "__EXPECTED_HASH__"
 marker = "/opt/wifi-dr-kvm/.dr_active"
+dest = "/opt/wifi-portal/wifi-captive-backend-1.0.0-SNAPSHOT.jar"
 
-def run(command, *, input_data=None, check=True):
-    result = subprocess.run(
-        command, input=input_data, stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT, timeout=240
-    )
-    sys.stdout.buffer.write(result.stdout)
-    if check and result.returncode:
-        raise SystemExit(result.returncode)
-    return result
+def run(cmd, *, input_data=None, check=True):
+    r = subprocess.run(cmd, input=input_data, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, timeout=240)
+    sys.stdout.buffer.write(r.stdout)
+    if check and r.returncode:
+        raise SystemExit(r.returncode)
+    return r
 
+# Tính SHA-256 của JAR vừa copy tới jump host
+source_hash = hashlib.sha256()
+with open(host_jar, "rb") as f:
+    for chunk in iter(lambda: f.read(1024 * 1024), b""):
+        source_hash.update(chunk)
+expected_hash = source_hash.hexdigest()
+
+# Guard: DR không được đang active
 if os.path.exists(marker):
     raise SystemExit("DR is marked active; refusing standby artifact update")
 
-ssh = [
+ssh_base = [
     "ssh", "-T", "-o", "BatchMode=yes",
     "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=10",
-    f"amz@{app_host}"
+    f"amz@{dr_app}"
 ]
-probe = run(ssh + [
+
+# Probe: service state + current hash
+probe = run(ssh_base + [
     "if systemctl is-active --quiet wifi-backend.service; then "
-    "echo 'DR backend is active; refusing artifact update'; exit 20; fi; "
-    "sha256sum /opt/wifi-portal/wifi-captive-backend-1.0.0-SNAPSHOT.jar"
+    "echo DR_BACKEND_ACTIVE; exit 20; fi; "
+    f"sha256sum {dest} 2>/dev/null || echo NO_EXISTING_JAR"
 ], check=False)
+probe_out = probe.stdout.decode("utf-8", errors="replace")
 if probe.returncode:
     raise SystemExit(probe.returncode)
+if "DR_BACKEND_ACTIVE" in probe_out:
+    raise SystemExit("DR backend is active; refusing artifact update")
 
 current_hash = next(
-    (token for token in probe.stdout.decode("utf-8", errors="replace").split()
-     if re.fullmatch(r"[0-9a-f]{64}", token)),
-    None
+    (t for t in probe_out.split() if re.fullmatch(r"[0-9a-f]{64}", t)), None
 )
 if current_hash == expected_hash:
     print("DR_STANDBY_ARTIFACT_ALREADY_MATCHES sha256=" + expected_hash)
     raise SystemExit(0)
 
-copy = run([
-    "scp", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no",
-    "-o", "ConnectTimeout=10", host_jar, f"amz@{app_host}:{app_jar}"
-], check=False)
-if copy.returncode:
-    raise SystemExit(copy.returncode)
+# Copy JAR từ jump host sang app VM
+run(["scp", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no",
+     "-o", "ConnectTimeout=10", host_jar, f"amz@{dr_app}:{app_jar}"])
 
-guest_script = "\\n".join([
+# Atomic replace trên app VM
+guest = "\n".join([
     "set -eu",
     f"jar={app_jar}",
-    "dest=/opt/wifi-portal/wifi-captive-backend-1.0.0-SNAPSHOT.jar",
+    f"dest={dest}",
     f'backup="${{dest}}.bak-jenkins-{build_num}"',
     "if systemctl is-active --quiet wifi-backend.service; then",
-    '  echo "DR backend became active; refusing artifact replacement"',
-    "  exit 20",
+    '  echo "DR_BACKEND_BECAME_ACTIVE"; exit 20',
     "fi",
     'test -f "$jar"',
-    'if [ ! -e "$backup" ]; then cp -a "$dest" "$backup"; fi',
-    'install -o www-data -g www-data -m 0644 "$jar" "${dest}.new-' + build_num + '"',
-    'mv -f "${dest}.new-' + build_num + '" "$dest"',
-    'actual=$(sha256sum "$dest" | awk \\'{print $1}\\')',
+    'if [ ! -e "$backup" ] && [ -f "$dest" ]; then cp -a "$dest" "$backup"; fi',
+    f'install -o www-data -g www-data -m 0644 "$jar" "${{dest}}.new-{build_num}"',
+    f'mv -f "${{dest}}.new-{build_num}" "$dest"',
+    'actual=$(sha256sum "$dest" | awk \'{print $1}\')',
     f'test "$actual" = "{expected_hash}"',
     "if systemctl is-active --quiet wifi-backend.service; then",
-    '  echo "DR backend became active during artifact sync"',
-    "  exit 21",
+    '  echo "DR_BACKEND_BECAME_ACTIVE_DURING_SYNC"; exit 21',
     "fi",
     'rm -f "$jar"',
     'echo "DR_STANDBY_ARTIFACT_SYNCED sha256=$actual"',
     "",
 ])
-
-run(
-    ssh + ["sudo -S -p '' bash -s"],
-    input_data=(password + "\\n" + guest_script).encode("utf-8")
-)
+run(ssh_base + ["bash -s"], input_data=guest.encode("utf-8"))
 
 if os.path.exists(marker):
-    raise SystemExit("DR failover began during artifact sync; inspect before failover")
-"""
-    remote_program = remote_program.replace("__DRAPP__", dr_app)
-    remote_program = remote_program.replace("__HOSTJAR__", host_jar)
-    remote_program = remote_program.replace("__APPJAR__", app_jar)
-    remote_program = remote_program.replace("__BUILD__", build_num)
-    remote_program = remote_program.replace("__EXPECTED_HASH__", expected_hash)
+    raise SystemExit("DR failover began during artifact sync; inspect manually")
 
-    remote_command = "IFS= read -r DR_SUDO_PW; export DR_SUDO_PW; exec python3 -"
-    try:
-        run(
-            ["ssh", "-T", "-p", dr_port, *options, target, remote_command],
-            input_data=(password + "\\n" + remote_program).encode("utf-8")
-        )
-    finally:
-        run(
-            ["ssh", "-T", "-p", dr_port, *options, target, "rm -f -- " + host_jar],
-            check=False
-        )
-finally:
-    os.remove(askpass)
+# Cleanup JAR trên jump host
+try:
+    os.remove(host_jar)
+except OSError:
+    pass
 PYEOF
                         '''
                     }
