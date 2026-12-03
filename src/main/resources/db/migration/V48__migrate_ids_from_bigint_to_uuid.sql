@@ -474,7 +474,7 @@ UPDATE administrative_units child
 UPDATE administrative_units child
    SET merged_to_id_uuid = target.id_uuid
   FROM administrative_units target
- WHERE child.merged_to = target.id;
+ WHERE child.merged_to_id = target.id;
 
 -- =============================================================================
 -- STEP 6: Drop old BIGINT id columns, rename UUID columns to id
@@ -609,8 +609,8 @@ ALTER TABLE admin_users RENAME COLUMN admin_unit_id_uuid TO admin_unit_id;
 -- administrative_units self-ref
 ALTER TABLE administrative_units DROP COLUMN IF EXISTS parent_id;
 ALTER TABLE administrative_units RENAME COLUMN parent_id_uuid TO parent_id;
-ALTER TABLE administrative_units DROP COLUMN IF EXISTS merged_to;
-ALTER TABLE administrative_units RENAME COLUMN merged_to_id_uuid TO merged_to;
+ALTER TABLE administrative_units DROP COLUMN IF EXISTS merged_to_id;
+ALTER TABLE administrative_units RENAME COLUMN merged_to_id_uuid TO merged_to_id;
 
 -- location_group_members join table
 ALTER TABLE location_group_members DROP COLUMN location_id;
