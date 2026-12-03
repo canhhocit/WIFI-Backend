@@ -259,27 +259,27 @@ run(["scp", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no",
      "-o", "ConnectTimeout=10", host_jar, f"amz@{dr_app}:{app_jar}"])
 
 # Atomic replace trên app VM
-guest = "\n".join([
+guest_lines = [
     "set -eu",
-    f"jar={app_jar}",
-    f"dest={dest}",
-    f'backup="${{dest}}.bak-jenkins-{build_num}"',
+    "jar=" + app_jar,
+    "dest=" + dest,
+    'backup="${dest}.bak-jenkins-' + build_num + '"',
     "if systemctl is-active --quiet wifi-backend.service; then",
-    '  echo "DR_BACKEND_BECAME_ACTIVE"; exit 20',
+    "  echo DR_BACKEND_BECAME_ACTIVE; exit 20",
     "fi",
     'test -f "$jar"',
     'if [ ! -e "$backup" ] && [ -f "$dest" ]; then cp -a "$dest" "$backup"; fi',
-    f'install -o www-data -g www-data -m 0644 "$jar" "${{dest}}.new-{build_num}"',
-    f'mv -f "${{dest}}.new-{build_num}" "$dest"',
-    'actual=$(sha256sum "$dest" | awk \'{print $1}\')',
-    f'test "$actual" = "{expected_hash}"',
+    'install -o www-data -g www-data -m 0644 "$jar" "${dest}.new-' + build_num + '"',
+    'mv -f "${dest}.new-' + build_num + '" "$dest"',
+    "actual=$(sha256sum \"$dest\" | awk '{print $1}')",
+    'test "$actual" = "' + expected_hash + '"',
     "if systemctl is-active --quiet wifi-backend.service; then",
-    '  echo "DR_BACKEND_BECAME_ACTIVE_DURING_SYNC"; exit 21',
+    "  echo DR_BACKEND_BECAME_ACTIVE_DURING_SYNC; exit 21",
     "fi",
     'rm -f "$jar"',
     'echo "DR_STANDBY_ARTIFACT_SYNCED sha256=$actual"',
-    "",
-])
+]
+guest = "\n".join(guest_lines) + "\n"
 run(ssh_base + ["bash -s"], input_data=guest.encode("utf-8"))
 
 if os.path.exists(marker):
