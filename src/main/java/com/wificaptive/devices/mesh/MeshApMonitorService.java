@@ -283,7 +283,17 @@ public class MeshApMonitorService {
     public void ingestGwnStatus(NetworkDevice device, boolean online, String message) {
         Long id = device.getId();
         if (id == null || isAgentFed(id)) return;
-        gwnStatus.put(id, new GwnStatus(online, Instant.now(), message));
+        Instant now = Instant.now();
+        GwnStatus prev = gwnStatus.get(id);
+        String targetStatus = online ? "ONLINE" : "OFFLINE";
+        boolean unchangedRecently = prev != null
+                && prev.online() == online
+                && targetStatus.equalsIgnoreCase(device.getStatus())
+                && prev.at().plusSeconds(600).isAfter(now);
+        gwnStatus.put(id, new GwnStatus(online, now, message));
+        if (unchangedRecently) {
+            return;
+        }
         tx.executeWithoutResult(st -> applyGwnStatusToDevice(id, online, message));
     }
 

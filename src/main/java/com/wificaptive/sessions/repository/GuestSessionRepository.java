@@ -31,6 +31,15 @@ public interface GuestSessionRepository extends JpaRepository<GuestSession, Long
     @Query("SELECT s FROM GuestSession s LEFT JOIN FETCH s.location WHERE UPPER(REPLACE(REPLACE(s.macAddress, ':', ''), '-', '')) = :cleanMac AND s.status = 'AUTHORIZED' AND (s.expiresAt IS NULL OR s.expiresAt > :now)")
     List<GuestSession> findActiveAuthorizedByCleanMac(@Param("cleanMac") String cleanMac, @Param("now") Instant now);
 
+    /**
+     * Truy vấn RADIUS tận dụng trực tiếp B-Tree index idx_sessions_mac (không bọc hàm UPPER/REPLACE lên cột DB).
+     */
+    @Query("SELECT s FROM GuestSession s LEFT JOIN FETCH s.location WHERE s.macAddress IN :macCandidates AND s.status = 'AUTHORIZED' AND (s.expiresAt IS NULL OR s.expiresAt > :now) ORDER BY s.authorizedAt DESC")
+    List<GuestSession> findActiveAuthorizedByMacCandidates(@Param("macCandidates") java.util.Collection<String> macCandidates, @Param("now") Instant now);
+
+    @Query("SELECT s FROM GuestSession s LEFT JOIN FETCH s.location WHERE s.macAddress IN :macCandidates AND s.status = 'AUTHORIZED'")
+    List<GuestSession> findAuthorizedByMacCandidates(@Param("macCandidates") java.util.Collection<String> macCandidates);
+
     @Query("SELECT s FROM GuestSession s WHERE s.status = :status AND s.expiresAt <= :now")
     List<GuestSession> findSessionsToPassivate(@Param("status") SessionStatus status, @Param("now") Instant now);
 

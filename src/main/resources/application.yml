@@ -20,6 +20,10 @@ spring:
     name: wifi-captive-backend
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
+  task:
+    scheduling:
+      pool:
+        size: ${SCHEDULER_POOL_SIZE:4}
 
   data:
     redis:

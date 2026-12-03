@@ -17,6 +17,9 @@ public class SessionCleanupScheduler {
     private final GuestSessionService sessionService;
     private final DistributedLockService lockService;
 
+    @org.springframework.beans.factory.annotation.Value("${app.gateway.gwn-cloud.session-sync-enabled:true}")
+    private boolean cloudSessionSyncEnabled = true;
+
     @Autowired
     public SessionCleanupScheduler(GuestSessionService sessionService,
                                    DistributedLockService lockService) {
@@ -43,10 +46,13 @@ public class SessionCleanupScheduler {
         });
     }
 
-    // Đồng bộ phiên kết nối thực tế từ GWN Cloud & Mesh AP mỗi 2 phút
-    @Scheduled(fixedDelayString = "${app.gateway.gwn-cloud.session-sync-interval-ms:120000}", initialDelay = 45000)
+    // Đồng bộ phiên kết nối thực tế từ GWN Cloud & Mesh AP (mặc định 10 phút/lần hoặc tắt khi dùng RADIUS Accounting)
+    @Scheduled(fixedDelayString = "${app.gateway.gwn-cloud.session-sync-interval-ms:600000}", initialDelay = 45000)
     public void syncActiveSessionsFromCloud() {
-        lockService.runWithLock("scheduler:session-cloud-sync", Duration.ofSeconds(100), () -> {
+        if (!cloudSessionSyncEnabled) {
+            return;
+        }
+        lockService.runWithLock("scheduler:session-cloud-sync", Duration.ofMinutes(8), () -> {
             try {
                 var summary = sessionService.syncActiveSessionsWithCloud("scheduler");
                 if (summary.cloudConnected() && (summary.expiredCount() > 0 || summary.updatedTrafficCount() > 0)) {

@@ -30,7 +30,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class DeviceService {
@@ -52,9 +51,19 @@ public class DeviceService {
     private static final com.fasterxml.jackson.databind.ObjectMapper DETAIL_MAPPER =
             new com.fasterxml.jackson.databind.ObjectMapper();
 
-    // In-memory cache to prevent repetitive DB queries and row-lock updates on peak loads
-    private final ConcurrentHashMap<String, Device> activeDeviceCache = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, Instant> deviceLastPersistMap = new ConcurrentHashMap<>();
+    private static final int MAX_ACTIVE_DEVICE_CACHE = 20_000;
+    private static final long ACTIVE_DEVICE_CACHE_TTL_SECONDS = 300L;
+
+    private record CachedDeviceEntry(Device device, Instant persistedAt) {}
+
+    // Bounded LRU cache to prevent repetitive DB queries and heap exhaustion from randomized client MACs
+    private final Map<String, CachedDeviceEntry> activeDeviceCache = java.util.Collections.synchronizedMap(
+            new LinkedHashMap<>(1024, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, CachedDeviceEntry> eldest) {
+                    return size() > MAX_ACTIVE_DEVICE_CACHE;
+                }
+            });
 
     public DeviceService(DeviceRepository deviceRepository, AuditService auditService) {
         this(deviceRepository, auditService, null);
@@ -74,12 +83,11 @@ public class DeviceService {
     public Device registerOrUpdateDevice(String macAddress, String ipAddress, String userAgent) {
         String normalizedMac = (macAddress != null) ? macAddress.trim().toLowerCase() : "00:00:00:00:00:00";
 
-        // ĐỀ XUẤT 2: Fast-path In-Memory. Nếu thiết bị đã cập nhật trong vòng 5 phút (300s),
-        // trả về ngay từ RAM, triệt tiêu câu lệnh UPDATE CSDL và tranh chấp khóa dòng (Row-lock).
-        Device cached = activeDeviceCache.get(normalizedMac);
-        Instant lastPersist = deviceLastPersistMap.get(normalizedMac);
-        if (cached != null && lastPersist != null && lastPersist.plusSeconds(300).isAfter(Instant.now())) {
-            return cached;
+        // Bounded fast-path cache (LRU max 20,000 entries, 300s TTL) eliminates repetitive DB updates and prevents Heap leak
+        CachedDeviceEntry cached = activeDeviceCache.get(normalizedMac);
+        Instant now = Instant.now();
+        if (cached != null && cached.persistedAt().plusSeconds(ACTIVE_DEVICE_CACHE_TTL_SECONDS).isAfter(now)) {
+            return cached.device();
         }
 
         Optional<Device> existingOpt = deviceRepository.findByMacAddressIgnoreCase(normalizedMac);
@@ -106,8 +114,7 @@ public class DeviceService {
         }
 
         Device saved = deviceRepository.save(device);
-        activeDeviceCache.put(normalizedMac, saved);
-        deviceLastPersistMap.put(normalizedMac, Instant.now());
+        activeDeviceCache.put(normalizedMac, new CachedDeviceEntry(saved, Instant.now()));
         return saved;
     }
 
@@ -261,7 +268,6 @@ public class DeviceService {
         if (device.getMacAddress() != null) {
             String norm = device.getMacAddress().trim().toLowerCase();
             activeDeviceCache.remove(norm);
-            deviceLastPersistMap.remove(norm);
 
             if (guestSessionService != null) {
                 if (blocked) {

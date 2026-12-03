@@ -74,6 +74,52 @@ public class AccessLogRetentionService {
             Long bytesOut,
             String terminationReason
     ) {
+        AccessLogRetention record = buildRetentionRecord(
+                sessionId, sessionToken, clientMac, clientIp, locationId, locationName,
+                phoneNumber, authenticatedAt, disconnectedAt, durationSeconds, bytesIn, bytesOut, terminationReason
+        );
+
+        AccessLogRetention saved = retentionRepository.save(record);
+        if (openSearchLogService != null) {
+            openSearchLogService.enqueue(saved);
+        }
+        log.info("Recorded 12-month legal access log id {} for session {} (MAC: {}, retained until {})",
+                saved.getId(), sessionId, clientMac, saved.getRetainedUntil());
+        return saved;
+    }
+
+    /**
+     * Lưu hàng loạt nhật ký pháp lý 12 tháng bằng một lệnh batch saveAll, tránh N+1 INSERT khi đóng nhiều phiên cùng lúc.
+     */
+    public List<AccessLogRetention> recordSessionCompletionsBatch(List<AccessLogRetention> records) {
+        if (records == null || records.isEmpty()) {
+            return List.of();
+        }
+        List<AccessLogRetention> saved = retentionRepository.saveAll(records);
+        if (openSearchLogService != null && openSearchLogService.isEnabled()) {
+            for (AccessLogRetention r : saved) {
+                openSearchLogService.enqueue(r);
+            }
+        }
+        log.info("Batch recorded {} 12-month legal access logs", saved.size());
+        return saved;
+    }
+
+    public AccessLogRetention buildRetentionRecord(
+            Long sessionId,
+            String sessionToken,
+            String clientMac,
+            String clientIp,
+            Long locationId,
+            String locationName,
+            String phoneNumber,
+            Instant authenticatedAt,
+            Instant disconnectedAt,
+            Long durationSeconds,
+            Long bytesIn,
+            Long bytesOut,
+            String terminationReason
+    ) {
         AccessLogRetention record = new AccessLogRetention();
         record.setSessionId(sessionId);
         record.setSessionToken(sessionToken);
@@ -88,17 +134,8 @@ public class AccessLogRetentionService {
         record.setBytesIn(bytesIn != null ? bytesIn : 0L);
         record.setBytesOut(bytesOut != null ? bytesOut : 0L);
         record.setTerminationReason(terminationReason != null ? terminationReason : "USER_LOGOUT");
-
-        // Legal 12-month retention requirement: retain for at least 365 days
         record.setRetainedUntil(record.getAuthenticatedAt().plus(365, ChronoUnit.DAYS));
-
-        AccessLogRetention saved = retentionRepository.save(record);
-        if (openSearchLogService != null) {
-            openSearchLogService.enqueue(saved);
-        }
-        log.info("Recorded 12-month legal access log id {} for session {} (MAC: {}, retained until {})",
-                saved.getId(), sessionId, clientMac, saved.getRetainedUntil());
-        return saved;
+        return record;
     }
 
     @Transactional(readOnly = true)

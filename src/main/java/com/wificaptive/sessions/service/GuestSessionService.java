@@ -46,6 +46,12 @@ public class GuestSessionService {
     private final int clientIdleTimeoutMinutes;
     private final int newSessionGraceMinutes;
 
+    @org.springframework.beans.factory.annotation.Value("${app.gateway.gwn-cloud.session-sync-restore-expired:true}")
+    private boolean restoreExpiredOnSync = true;
+
+    @Autowired(required = false)
+    private com.wificaptive.gateway.radius.EmbeddedRadiusServer embeddedRadiusServer;
+
     public GuestSessionService(
             GuestSessionRepository sessionRepository,
             GatewayAdapter gatewayAdapter,
@@ -177,6 +183,7 @@ public class GuestSessionService {
         log.info("Processing {} expired guest sessions...", expiredSessions.size());
         int count = 0;
         List<GuestSession> toUpdate = new java.util.ArrayList<>();
+        List<com.wificaptive.network.entity.AccessLogRetention> batchLogs = new java.util.ArrayList<>();
 
         for (GuestSession session : expiredSessions) {
             try {
@@ -192,13 +199,16 @@ public class GuestSessionService {
                     session.setRevokeReason("Hết thời gian sử dụng (TTL)");
                 }
                 toUpdate.add(session);
+                if (embeddedRadiusServer != null) {
+                    embeddedRadiusServer.evictCachedSession(session.getMacAddress());
+                }
 
                 if (accessLogRetentionService != null) {
                     Instant start = session.getAuthorizedAt() != null ? session.getAuthorizedAt() : session.getCreatedAt();
                     long duration = start != null
-                            ? now.getEpochSecond() - start.getEpochSecond()
-                            : 0;
-                    accessLogRetentionService.recordSessionCompletion(
+                            ? Math.max(0L, now.getEpochSecond() - start.getEpochSecond())
+                            : 0L;
+                    var rec = accessLogRetentionService.buildRetentionRecord(
                             session.getId(),
                             session.getSessionToken(),
                             session.getMacAddress(),
@@ -213,6 +223,9 @@ public class GuestSessionService {
                             session.getBytesUploaded(),
                             "EXPIRED"
                     );
+                    if (rec != null) {
+                        batchLogs.add(rec);
+                    }
                 }
 
                 count++;
@@ -223,6 +236,9 @@ public class GuestSessionService {
 
         if (!toUpdate.isEmpty()) {
             sessionRepository.saveAll(toUpdate);
+        }
+        if (!batchLogs.isEmpty() && accessLogRetentionService != null) {
+            accessLogRetentionService.recordSessionCompletionsBatch(batchLogs);
         }
 
         if (count > 0) {
@@ -247,11 +263,12 @@ public class GuestSessionService {
      *   hoặc đã ngừng hoạt động vượt ngưỡng idle timeout.
      * - An toàn tuyệt đối (fail-safe): nếu GWN Cloud lỗi mạng/không truy cập được thì giữ nguyên phiên.
      */
-    @Transactional
     public SessionSyncSummaryDto syncActiveSessionsWithCloud(String actorUsername) {
         Instant now = Instant.now();
         List<GuestSession> activeSessions = sessionRepository.findByStatusWithLocation(SessionStatus.AUTHORIZED);
-        List<GuestSession> recentExpired = sessionRepository.findUnexpiredByStatusWithLocation(SessionStatus.EXPIRED, now);
+        List<GuestSession> recentExpired = restoreExpiredOnSync
+                ? sessionRepository.findUnexpiredByStatusWithLocation(SessionStatus.EXPIRED, now)
+                : List.of();
 
         if (gwnCloudGatewayAdapter == null || !gwnCloudGatewayAdapter.isLiveCredentialsConfigured()) {
             return new SessionSyncSummaryDto(
@@ -273,6 +290,9 @@ public class GuestSessionService {
             );
         }
 
+        // Pre-load router networkId map ONCE instead of querying network_devices inside the per-session loop (eliminates N+1 SQL)
+        java.util.Map<Long, String> routerNetworkByLocation = buildRouterNetworkMap();
+
         Set<String> meshLiveMacs = meshApMonitorService != null
                 ? meshApMonitorService.getLiveConnectedClientMacs()
                 : Set.of();
@@ -286,6 +306,7 @@ public class GuestSessionService {
         int skippedCount = 0;
         int restoredCount = 0;
         List<GuestSession> modified = new java.util.ArrayList<>();
+        List<com.wificaptive.network.entity.AccessLogRetention> batchCompletions = new java.util.ArrayList<>();
         Set<String> activeCleanMacs = new java.util.HashSet<>();
 
         for (GuestSession session : activeSessions) {
@@ -302,7 +323,10 @@ public class GuestSessionService {
                     session.setRevokeReason("Hết thời gian sử dụng (TTL)");
                 }
                 modified.add(session);
-                recordCompletionSafely(session, now, "EXPIRED");
+                if (embeddedRadiusServer != null) {
+                    embeddedRadiusServer.evictCachedSession(session.getMacAddress());
+                }
+                collectCompletionRecord(batchCompletions, session, now, "EXPIRED");
                 expiredCount++;
                 continue;
             }
@@ -311,8 +335,9 @@ public class GuestSessionService {
                 activeCleanMacs.add(normalizedMac);
             }
 
-            // 2. Truy vấn GWN Cloud /oapi/v1.0.0/client/info (theo networkId của Router gắn điểm nếu có)
-            String routerNetworkId = resolveLocationRouterNetworkId(session);
+            // 2. Truy vấn GWN Cloud /oapi/v1.0.0/client/info (tra networkId từ Map đã pre-load)
+            Long locId = session.getLocation() != null ? session.getLocation().getId() : null;
+            String routerNetworkId = locId != null ? routerNetworkByLocation.get(locId) : null;
             GwnClientLiveStatus live = StringUtils.hasText(routerNetworkId)
                     ? gwnCloudGatewayAdapter.fetchClientInfoFromCloud(session.getMacAddress(), routerNetworkId)
                     : gwnCloudGatewayAdapter.fetchClientInfoFromCloud(session.getMacAddress());
@@ -330,7 +355,10 @@ public class GuestSessionService {
                     session.setRevokedAt(now);
                     session.setRevokeReason("Thiết bị đã rời mạng Wi-Fi");
                     modified.add(session);
-                    recordCompletionSafely(session, now, "CLOUD_CLIENT_NOT_FOUND");
+                    if (embeddedRadiusServer != null) {
+                        embeddedRadiusServer.evictCachedSession(session.getMacAddress());
+                    }
+                    collectCompletionRecord(batchCompletions, session, now, "CLOUD_CLIENT_NOT_FOUND");
                     expiredCount++;
                     activeCleanMacs.remove(normalizedMac);
                     log.info("[Session Cloud Sync] Đóng phiên #{} (MAC: {}) vì không tồn tại trên GWN Cloud (40001)",
@@ -348,10 +376,6 @@ public class GuestSessionService {
                 updatedTrafficCount++;
             }
 
-            // 4. Đánh giá thiết bị còn đang hoạt động thực tế hay đã rời mạng:
-            // - GWN7002 với client sau Mesh/LAN (wired=1) đôi khi giữ nguyên lastactiveTime cũ trước thời điểm đăng nhập.
-            //   Nếu lastActiveAt cũ hơn authorizedAt - 2 phút -> coi đó là dấu thời gian trước phiên, dựa vào baseline phiên & lưu lượng tăng.
-            // - Nếu lưu lượng rx+tx vừa tăng thêm so với lần sync trước -> chắc chắn khách đang dùng mạng.
             boolean activeOnCloud = isClientActivelyUsingNetwork(live, session, startedAt, now, idleThreshold, trafficGrew);
             if (!activeOnCloud && !presentOnMesh && pastGrace) {
                 session.setStatus(SessionStatus.EXPIRED);
@@ -360,7 +384,10 @@ public class GuestSessionService {
                         ? "Không phát sinh lưu lượng (Quá giờ chờ)"
                         : "Thiết bị đã hết phiên trên Gateway");
                 dirty = true;
-                recordCompletionSafely(session, now, "CLOUD_IDLE_DISCONNECTED");
+                if (embeddedRadiusServer != null) {
+                    embeddedRadiusServer.evictCachedSession(session.getMacAddress());
+                }
+                collectCompletionRecord(batchCompletions, session, now, "CLOUD_IDLE_DISCONNECTED");
                 expiredCount++;
                 activeCleanMacs.remove(normalizedMac);
                 log.info("[Session Cloud Sync] Đóng phiên #{} (MAC: {}) do đã ngừng hoạt động trên GWN Cloud (lastActive={}, portalEnable={})",
@@ -374,26 +401,26 @@ public class GuestSessionService {
             }
         }
 
-        // 5. Tự động đối soát & khôi phục các phiên chưa hết hạn (expiresAt > now) bị đóng nhầm trước đó
-        // nếu GWN Cloud xác nhận thiết bị vẫn đang Đã xác thực (portalEnable=1) và còn lưu lượng / hoạt động gần đây.
-        if (recentExpired != null && !recentExpired.isEmpty()) {
+        // 5. Đối soát khôi phục (bật qua cấu hình app.gateway.gwn-cloud.session-sync-restore-expired)
+        if (restoreExpiredOnSync && recentExpired != null && !recentExpired.isEmpty()) {
             Set<String> seenExpiredMacs = new java.util.HashSet<>();
             for (GuestSession expiredCandidate : recentExpired) {
                 String cleanMac = normalizeCleanMac(expiredCandidate.getMacAddress());
                 if (cleanMac.isEmpty() || !seenExpiredMacs.add(cleanMac)) {
-                    continue; // Chỉ xét phiên mới nhất của mỗi MAC
+                    continue;
                 }
                 if (activeCleanMacs.contains(cleanMac)) {
-                    continue; // MAC này đã có phiên AUTHORIZED mới hơn
+                    continue;
                 }
                 if (isExplicitTerminationReason(expiredCandidate.getRevokeReason())) {
-                    continue; // Không khôi phục phiên đã bị thay thế, tự ngắt hoặc hết TTL
+                    continue;
                 }
 
                 Instant startedAt = expiredCandidate.getAuthorizedAt() != null
                         ? expiredCandidate.getAuthorizedAt()
                         : expiredCandidate.getCreatedAt();
-                String routerNetworkId = resolveLocationRouterNetworkId(expiredCandidate);
+                Long candLocId = expiredCandidate.getLocation() != null ? expiredCandidate.getLocation().getId() : null;
+                String routerNetworkId = candLocId != null ? routerNetworkByLocation.get(candLocId) : null;
                 GwnClientLiveStatus live = StringUtils.hasText(routerNetworkId)
                         ? gwnCloudGatewayAdapter.fetchClientInfoFromCloud(expiredCandidate.getMacAddress(), routerNetworkId)
                         : gwnCloudGatewayAdapter.fetchClientInfoFromCloud(expiredCandidate.getMacAddress());
@@ -430,6 +457,9 @@ public class GuestSessionService {
 
         if (!modified.isEmpty()) {
             sessionRepository.saveAll(modified);
+        }
+        if (!batchCompletions.isEmpty() && accessLogRetentionService != null) {
+            accessLogRetentionService.recordSessionCompletionsBatch(batchCompletions);
         }
 
         if (expiredCount > 0 || restoredCount > 0) {
@@ -655,6 +685,65 @@ public class GuestSessionService {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private void collectCompletionRecord(
+            List<com.wificaptive.network.entity.AccessLogRetention> target,
+            GuestSession session,
+            Instant endedAt,
+            String reason) {
+        if (accessLogRetentionService == null || target == null) {
+            return;
+        }
+        try {
+            Instant start = session.getAuthorizedAt() != null ? session.getAuthorizedAt() : session.getCreatedAt();
+            long duration = start != null ? Math.max(0L, endedAt.getEpochSecond() - start.getEpochSecond()) : 0L;
+            var rec = accessLogRetentionService.buildRetentionRecord(
+                    session.getId(),
+                    session.getSessionToken(),
+                    session.getMacAddress(),
+                    session.getIpAddress(),
+                    session.getLocation() != null ? session.getLocation().getId() : null,
+                    session.getLocation() != null ? session.getLocation().getName() : null,
+                    session.getGuestContact(),
+                    start,
+                    endedAt,
+                    duration,
+                    session.getBytesDownloaded(),
+                    session.getBytesUploaded(),
+                    reason
+            );
+            if (rec != null) {
+                target.add(rec);
+            }
+        } catch (Exception e) {
+            log.warn("Không thể chuẩn bị access log completion cho phiên {}: {}", session.getId(), e.getMessage());
+        }
+    }
+
+    private java.util.Map<Long, String> buildRouterNetworkMap() {
+        java.util.Map<Long, String> map = new java.util.HashMap<>();
+        if (networkDeviceRepository == null) {
+            return map;
+        }
+        try {
+            List<com.wificaptive.devices.entity.NetworkDevice> routers = networkDeviceRepository.findRouters();
+            if (routers != null) {
+                for (var r : routers) {
+                    Long locId = r.getLocationId();
+                    if (locId != null && StringUtils.hasText(r.getGwnNetworkId())) {
+                        if ("ONLINE".equalsIgnoreCase(r.getStatus())) {
+                            map.put(locId, r.getGwnNetworkId());
+                        } else {
+                            map.putIfAbsent(locId, r.getGwnNetworkId());
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Could not batch-load router network map: {}", e.getMessage());
+        }
+        return map;
     }
 
     private String resolveLocationRouterNetworkId(GuestSession session) {

@@ -50,6 +50,9 @@ public class PortalService {
     private final com.wificaptive.network.service.MacBlacklistService macBlacklistService;
     private final com.wificaptive.devices.repository.NetworkDeviceRepository networkDeviceRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.wificaptive.gateway.radius.EmbeddedRadiusServer embeddedRadiusServer;
+
     // 1. In-memory cache for infrastructure MACs (AP/Router/Gateway/Switch) - Eliminates 8,000 findAll() scan on every hit
     private final java.util.Set<String> infraMacCache = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private volatile Instant lastInfraMacRefresh = Instant.EPOCH;
@@ -429,6 +432,14 @@ public class PortalService {
             savedSession.setGatewayReference(authResult.getGatewayReference());
             sessionRepository.save(savedSession);
 
+            if (embeddedRadiusServer != null) {
+                embeddedRadiusServer.cacheAuthorizedSession(
+                        macAddress, savedSession.getExpiresAt(), location.getMaxBandwidthMbps());
+            }
+            if (location.getId() != null) {
+                activeCountCache.remove(location.getId());
+            }
+
             response.setStatus(SessionStatus.AUTHORIZED);
             response.setSimulated(authResult.isSimulated());
             response.setSimulatedNotice(authResult.isSimulated()
@@ -526,6 +537,13 @@ public class PortalService {
             session.setRevokedBy("guest");
             session.setRevokeReason("Voluntary guest disconnect from session status page");
             sessionRepository.save(session);
+
+            if (embeddedRadiusServer != null) {
+                embeddedRadiusServer.evictCachedSession(session.getMacAddress());
+            }
+            if (session.getLocation() != null && session.getLocation().getId() != null) {
+                activeCountCache.remove(session.getLocation().getId());
+            }
 
             auditService.recordEvent(
                     AuditAction.SESSION_REVOKE,

@@ -8,15 +8,19 @@ server:
   port: ${SERVER_PORT:8081}
   tomcat:
     threads:
-      max: ${TOMCAT_MAX_THREADS:300}
-      min-spare: ${TOMCAT_MIN_SPARE:50}
-    max-connections: ${TOMCAT_MAX_CONNECTIONS:15000}
-    accept-count: ${TOMCAT_ACCEPT_COUNT:2000}
+      max: ${TOMCAT_MAX_THREADS:150}
+      min-spare: ${TOMCAT_MIN_SPARE:15}
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:10000}
+    accept-count: ${TOMCAT_ACCEPT_COUNT:1500}
     connection-timeout: 10000
     keep-alive-timeout: 30000
     max-keep-alive-requests: 2000
 
 spring:
+  task:
+    scheduling:
+      pool:
+        size: ${SCHEDULER_POOL_SIZE:4}
   # Cụm Redis phân tán nội bộ (vm-cache-redis-01, 02, 03 / Kubernetes Service)
   data:
     redis:
@@ -70,13 +74,20 @@ minio:
   public-url: ${MINIO_PUBLIC_URL:https://media-wifi.haiphong.gov.vn/wifi-haiphong}
 
 app:
-  # Giám sát & Quét AP Mesh định kỳ
+  gateway:
+    gwn-cloud:
+      sync-interval-ms: ${GWN_CLOUD_SYNC_INTERVAL_MS:300000}
+      session-sync-enabled: ${GWN_SESSION_SYNC_ENABLED:false}
+      session-sync-interval-ms: ${GWN_SESSION_SYNC_INTERVAL_MS:600000}
+      session-sync-restore-expired: ${GWN_SESSION_SYNC_RESTORE_EXPIRED:false}
+
+  # Giám sát & Quét AP Mesh định kỳ (DC không có VPN tới LAN NVH -> tắt poll LAN trực tiếp, nhận qua GWN/Agent)
   mesh-ap:
-    enabled: ${MESH_AP_ENABLED:true}
+    enabled: ${MESH_AP_ENABLED:false}
     gwn-status-enabled: ${MESH_GWN_STATUS_ENABLED:true}
-    poll-interval-ms: ${MESH_AP_POLL_INTERVAL_MS:60000}
-    gwn-poll-interval-ms: ${MESH_GWN_POLL_INTERVAL_MS:120000}
-    ap-count-interval-ms: ${MESH_AP_COUNT_INTERVAL_MS:300000}
+    poll-interval-ms: ${MESH_AP_POLL_INTERVAL_MS:120000}
+    gwn-poll-interval-ms: ${MESH_GWN_POLL_INTERVAL_MS:300000}
+    ap-count-interval-ms: ${MESH_AP_COUNT_INTERVAL_MS:600000}
 
   # Cổng xác thực RADIUS Server UDP 1812/1813 nội bộ
   radius:

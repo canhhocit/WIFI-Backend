@@ -12,9 +12,11 @@ import com.wificaptive.gateway.dto.GwnUpgradeResult;
 import com.wificaptive.gateway.dto.MockGatewayConfigDto;
 import com.wificaptive.gateway.entity.GatewayTransaction;
 import com.wificaptive.gateway.repository.GatewayTransactionRepository;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -28,6 +30,8 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -68,6 +72,17 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
     private volatile String cachedToken = null;
     private volatile Instant tokenExpiresAt = Instant.MIN;
 
+    // Short-lived cache for GWN router LAN port status to deduplicate scheduler/UI calls
+    private static final long PORT_CACHE_TTL_SECONDS = 45L;
+    private final java.util.concurrent.ConcurrentHashMap<String, CachedRouterPorts> routerPortsCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private record CachedRouterPorts(com.wificaptive.gateway.dto.GwnRouterPorts ports, Instant expiresAt) {
+        boolean isExpired() {
+            return Instant.now().isAfter(expiresAt);
+        }
+    }
+
     // Emergency Portal Bypass (Fail-Open) flag: Cho phép bỏ qua cổng chào khi có sự cố
     private volatile boolean emergencyPortalBypassActive = false;
     private volatile String emergencyBypassReason = null;
@@ -75,6 +90,9 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
     private final AtomicLong totalAuthorizations = new AtomicLong(0);
     private final AtomicLong totalRevocations = new AtomicLong(0);
     private final AtomicLong failedOperations = new AtomicLong(0);
+
+    private static final int TX_FLUSH_BATCH_SIZE = 200;
+    private final BlockingQueue<GatewayTransaction> transactionQueue = new LinkedBlockingQueue<>(20000);
 
     public GwnCloudGatewayAdapter(GatewayTransactionRepository transactionRepository, ObjectMapper objectMapper) {
         this.transactionRepository = transactionRepository;
@@ -708,6 +726,11 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
         }
         String mac = StringUtils.hasText(routerMacOverride) ? routerMacOverride.trim() : deviceMac;
         String netId = StringUtils.hasText(networkIdOverride) ? networkIdOverride.trim() : networkId;
+        String cacheKey = (mac != null ? mac.toUpperCase(Locale.ROOT) : "") + "|" + (netId != null ? netId : "");
+        CachedRouterPorts cached = routerPortsCache.get(cacheKey);
+        if (cached != null && !cached.isExpired()) {
+            return cached.ports();
+        }
         try {
             Map<String, Object> payload = new HashMap<>();
             if (StringUtils.hasText(netId)) {
@@ -717,7 +740,12 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
             GwnApiResponse response = executeGwnApi("v1.0.0/device/info", payload);
             if (response.httpStatus >= 200 && response.httpStatus < 300 && response.retCode == 0) {
                 JsonNode ports = objectMapper.readTree(response.rawBody).path("data").path("portInfo");
-                return parseRouterPorts(ports);
+                com.wificaptive.gateway.dto.GwnRouterPorts parsed = parseRouterPorts(ports);
+                if (routerPortsCache.size() > 5000) {
+                    routerPortsCache.entrySet().removeIf(e -> e.getValue().isExpired());
+                }
+                routerPortsCache.put(cacheKey, new CachedRouterPorts(parsed, Instant.now().plusSeconds(PORT_CACHE_TTL_SECONDS)));
+                return parsed;
             }
             log.warn("[GWN Cloud Gateway] device/info trả mã bất thường cho router {} (HTTP {}, retCode={})",
                     mac, response.httpStatus, response.retCode);
@@ -879,6 +907,9 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
 
     private void saveTransaction(Long sessionId, String operation, boolean success, Integer statusCode, String errorMsg, String rawResp, long elapsedMs) {
         try {
+            String compactRaw = success
+                    ? (rawResp != null && rawResp.length() > 160 ? rawResp.substring(0, 160) : rawResp)
+                    : rawResp;
             GatewayTransaction tx = new GatewayTransaction(
                     sessionId,
                     operation,
@@ -887,12 +918,42 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
                     success,
                     statusCode,
                     errorMsg,
-                    rawResp,
+                    compactRaw,
                     elapsedMs
             );
-            transactionRepository.save(tx);
+            if (!transactionQueue.offer(tx)) {
+                log.debug("[GWN Cloud Gateway] Transaction queue full (20,000 items), dropping telemetry row for session={}", sessionId);
+            }
         } catch (Exception e) {
-            log.warn("Could not save GWN gateway transaction: {}", e.getMessage());
+            log.warn("Could not enqueue GWN gateway transaction: {}", e.getMessage());
+        }
+    }
+
+    @Scheduled(fixedDelay = 2000)
+    public void flushTransactionsQueue() {
+        if (transactionQueue.isEmpty()) return;
+        List<GatewayTransaction> batch = new ArrayList<>(TX_FLUSH_BATCH_SIZE);
+        transactionQueue.drainTo(batch, TX_FLUSH_BATCH_SIZE);
+        if (!batch.isEmpty()) {
+            try {
+                transactionRepository.saveAll(batch);
+            } catch (Exception e) {
+                log.warn("[GWN Cloud Gateway] Batch flush transactions failed ({} rows): {}", batch.size(), e.getMessage());
+            }
+        }
+    }
+
+    @PreDestroy
+    public void flushTransactionsOnShutdown() {
+        if (transactionQueue.isEmpty()) return;
+        List<GatewayTransaction> remaining = new ArrayList<>();
+        transactionQueue.drainTo(remaining);
+        if (!remaining.isEmpty()) {
+            try {
+                transactionRepository.saveAll(remaining);
+            } catch (Exception e) {
+                log.warn("[GWN Cloud Gateway] Flush remaining {} transactions on shutdown failed: {}", remaining.size(), e.getMessage());
+            }
         }
     }
 

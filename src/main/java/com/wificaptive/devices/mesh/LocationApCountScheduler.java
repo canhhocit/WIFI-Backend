@@ -34,6 +34,8 @@ public class LocationApCountScheduler {
     private final NetworkDeviceRepository deviceRepository;
     private final WifiLocationRepository locationRepository;
     private final DistributedLockService lockService;
+    private final java.util.concurrent.ConcurrentHashMap<Long, String> lastPublishedCounts =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     @Autowired
     public LocationApCountScheduler(GwnCloudGatewayAdapter gwnCloud,
@@ -70,8 +72,12 @@ public class LocationApCountScheduler {
                 for (Boolean up : ports.lanUpBySilk().values()) {
                     if (Boolean.TRUE.equals(up)) on++;
                 }
-                locationRepository.updateApCounts(d.getLocationId(), on, total);
-                updated++;
+                String countKey = on + "/" + total;
+                if (!countKey.equals(lastPublishedCounts.get(d.getLocationId()))) {
+                    locationRepository.updateApCounts(d.getLocationId(), on, total);
+                    lastPublishedCounts.put(d.getLocationId(), countKey);
+                    updated++;
+                }
             } catch (Exception e) {
                 log.warn("[LocationApCount] Lỗi xử lý router {} (điểm {}): {}", d.getMacAddress(), d.getLocationId(), e.getMessage());
             }
