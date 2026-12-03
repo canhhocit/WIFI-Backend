@@ -26,6 +26,9 @@ public class PortalTemplateService {
     private final PortalTemplateRepository repository;
     private final PortalTemplateVersionRepository versionRepository;
     private final ObjectMapper objectMapper;
+    private volatile List<PortalTemplateDto> allTemplatesCache;
+    private volatile PortalTemplateDto defaultOrActiveCache;
+    private volatile boolean defaultOrActivePopulated = false;
 
     public PortalTemplateService(
             PortalTemplateRepository repository,
@@ -36,18 +39,35 @@ public class PortalTemplateService {
         this.objectMapper = objectMapper;
     }
 
-    @Transactional(readOnly = true)
     public List<PortalTemplateDto> getAllTemplates() {
-        return repository.findAll().stream().map(PortalTemplateDto::from).collect(Collectors.toList());
+        List<PortalTemplateDto> cached = allTemplatesCache;
+        if (cached != null) {
+            return cached;
+        }
+        List<PortalTemplateDto> loaded = repository.findAll().stream()
+                .map(PortalTemplateDto::from)
+                .toList();
+        allTemplatesCache = loaded;
+        return loaded;
     }
 
-    @Transactional(readOnly = true)
     public PortalTemplateDto getDefaultOrActive() {
-        List<PortalTemplate> active = repository.findByActiveTrue();
-        if (active.isEmpty()) {
-            return repository.findAll().stream().findFirst().map(PortalTemplateDto::from).orElse(null);
+        if (defaultOrActivePopulated) {
+            return defaultOrActiveCache;
         }
-        return PortalTemplateDto.from(active.get(0));
+        List<PortalTemplate> active = repository.findByActiveTrue();
+        PortalTemplateDto result = active.isEmpty()
+                ? repository.findAll().stream().findFirst().map(PortalTemplateDto::from).orElse(null)
+                : PortalTemplateDto.from(active.get(0));
+        defaultOrActiveCache = result;
+        defaultOrActivePopulated = true;
+        return result;
+    }
+
+    private void invalidateCache() {
+        allTemplatesCache = null;
+        defaultOrActiveCache = null;
+        defaultOrActivePopulated = false;
     }
 
     @Transactional
@@ -74,6 +94,7 @@ public class PortalTemplateService {
 
         // Lưu snapshot phiên bản sau khi cập nhật
         saveVersionSnapshot(saved, null, actor);
+        invalidateCache();
 
         return PortalTemplateDto.from(saved);
     }
@@ -104,6 +125,7 @@ public class PortalTemplateService {
             String actor = resolveCurrentActor();
             String restoreLabel = "Khôi phục từ v" + versionNumber + " (" + saved.getName() + ")";
             saveVersionSnapshot(saved, restoreLabel, actor);
+            invalidateCache();
 
             log.info("[Portal Template] Đã khôi phục template id={} về phiên bản v{} (themeColor={}, bgColor={})",
                     templateId, versionNumber, saved.getThemeColor(), saved.getBackgroundColor());

@@ -100,9 +100,48 @@ public class MeshGwnStatusScheduler {
         }
 
         // Cache trạng thái cổng LAN của từng router trong 1 lượt quét (tránh gọi trùng API Cloud).
-        Map<String, GwnRouterPorts> portsCache = new HashMap<>();
+        java.util.List<NetworkDevice> accessPoints = deviceRepository.findAccessPoints();
+        Map<String, GwnRouterPorts> portsCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+        // Prefetch song song có giới hạn luồng các router cần quét (tránh nghẽn tuần tự 1.584 điểm)
+        java.util.Map<String, String[]> distinctRouterQueries = new java.util.LinkedHashMap<>();
+        for (NetworkDevice d : accessPoints) {
+            if (!MeshApMonitorService.isMeshAp(d)) continue;
+            if ("DECOMMISSIONED".equalsIgnoreCase(d.getStatus())) continue;
+            if (d.getId() != null && monitor.isAgentFed(d.getId())) continue;
+            if (!StringUtils.hasText(d.getMacAddress())) continue;
+            Long locId = d.getLocationId();
+            NetworkDevice siteRouter = locId != null ? routerByLocation.get(locId) : null;
+            if (locId != null && siteRouter == null) continue;
+            if (siteRouter != null && StringUtils.hasText(siteRouter.getMacAddress())) {
+                String routerMacHex = normMac(siteRouter.getMacAddress());
+                String netIdOverride = siteRouter.getGwnNetworkId();
+                String cacheKey = routerMacHex + "|" + (netIdOverride != null ? netIdOverride : "");
+                distinctRouterQueries.putIfAbsent(cacheKey, new String[]{routerMacHex, netIdOverride});
+            }
+        }
+        if (distinctRouterQueries.size() > 1) {
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(
+                    Math.min(8, distinctRouterQueries.size()),
+                    r -> {
+                        Thread t = new Thread(r, "mesh-gwn-prefetch");
+                        t.setDaemon(true);
+                        return t;
+                    }
+            );
+            try {
+                java.util.List<java.util.concurrent.CompletableFuture<Void>> prefetchFutures = distinctRouterQueries.entrySet().stream()
+                        .map(e -> java.util.concurrent.CompletableFuture.runAsync(() ->
+                                portsCache.computeIfAbsent(e.getKey(), k -> gwnCloud.fetchRouterPorts(e.getValue()[0], e.getValue()[1])), pool))
+                        .toList();
+                prefetchFutures.forEach(java.util.concurrent.CompletableFuture::join);
+            } finally {
+                pool.shutdown();
+            }
+        }
+
         int online = 0, offline = 0, skipped = 0;
-        for (NetworkDevice d : deviceRepository.findAccessPoints()) {
+        for (NetworkDevice d : accessPoints) {
             if (!MeshApMonitorService.isMeshAp(d)) continue;
             if ("DECOMMISSIONED".equalsIgnoreCase(d.getStatus())) continue;
             if (d.getId() != null && monitor.isAgentFed(d.getId())) { skipped++; continue; }

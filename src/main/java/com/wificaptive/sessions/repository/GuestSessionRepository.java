@@ -46,6 +46,9 @@ public interface GuestSessionRepository extends JpaRepository<GuestSession, Long
     @Query("SELECT s FROM GuestSession s LEFT JOIN FETCH s.location l WHERE s.status = :status")
     List<GuestSession> findByStatusWithLocation(@Param("status") SessionStatus status);
 
+    @Query("SELECT s FROM GuestSession s LEFT JOIN FETCH s.location l WHERE s.location.id = :locationId AND s.status = :status AND (s.expiresAt IS NULL OR s.expiresAt > :now) ORDER BY s.authorizedAt DESC")
+    List<GuestSession> findActiveByLocationIdAndStatus(@Param("locationId") Long locationId, @Param("status") SessionStatus status, @Param("now") Instant now, Pageable pageable);
+
     @Query("SELECT s FROM GuestSession s LEFT JOIN FETCH s.location l WHERE s.status = :status AND s.expiresAt > :now AND s.revokedBy IS NULL ORDER BY s.createdAt DESC")
     List<GuestSession> findUnexpiredByStatusWithLocation(@Param("status") SessionStatus status, @Param("now") Instant now);
 

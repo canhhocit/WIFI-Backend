@@ -60,26 +60,68 @@ public class LocationApCountScheduler {
     }
 
     public void doRefreshLocationApCounts() {
-        int updated = 0, unreachable = 0;
-        for (NetworkDevice d : deviceRepository.findRouters()) {
-            if (d.getLocationId() == null || !StringUtils.hasText(d.getMacAddress())) continue;
+        java.util.List<NetworkDevice> routers = deviceRepository.findRouters().stream()
+                .filter(d -> d.getLocationId() != null && StringUtils.hasText(d.getMacAddress()))
+                .toList();
+        if (routers.isEmpty()) {
+            return;
+        }
+
+        // Quét cổng GWN song song giới hạn luồng để không nghẽn tuần tự khi mở rộng 1.584 điểm
+        java.util.List<java.util.Map.Entry<NetworkDevice, GwnRouterPorts>> results;
+        if (routers.size() == 1) {
+            NetworkDevice d = routers.get(0);
             try {
                 String mac = d.getMacAddress().replaceAll("[^0-9A-Fa-f]", "");
-                GwnRouterPorts ports = gwnCloud.fetchRouterPorts(mac, d.getGwnNetworkId());
-                if (!ports.apiReachable()) { unreachable++; continue; } // không ghi đè khi không đọc được
-                int on = 0;
-                int total = ports.lanUpBySilk().size(); // tổng cổng LAN RJ45 (đã loại SFP ở parseRouterPorts)
-                for (Boolean up : ports.lanUpBySilk().values()) {
-                    if (Boolean.TRUE.equals(up)) on++;
-                }
-                String countKey = on + "/" + total;
-                if (!countKey.equals(lastPublishedCounts.get(d.getLocationId()))) {
-                    locationRepository.updateApCounts(d.getLocationId(), on, total);
-                    lastPublishedCounts.put(d.getLocationId(), countKey);
-                    updated++;
-                }
+                results = java.util.List.of(java.util.Map.entry(d, gwnCloud.fetchRouterPorts(mac, d.getGwnNetworkId())));
             } catch (Exception e) {
                 log.warn("[LocationApCount] Lỗi xử lý router {} (điểm {}): {}", d.getMacAddress(), d.getLocationId(), e.getMessage());
+                results = java.util.List.of(java.util.Map.entry(d, GwnRouterPorts.unreachable()));
+            }
+        } else {
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(
+                    Math.min(8, routers.size()),
+                    r -> {
+                        Thread t = new Thread(r, "ap-count-worker");
+                        t.setDaemon(true);
+                        return t;
+                    }
+            );
+            try {
+                results = routers.stream()
+                        .map(d -> java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                            try {
+                                String mac = d.getMacAddress().replaceAll("[^0-9A-Fa-f]", "");
+                                return java.util.Map.entry(d, gwnCloud.fetchRouterPorts(mac, d.getGwnNetworkId()));
+                            } catch (Exception e) {
+                                log.warn("[LocationApCount] Lỗi xử lý router {} (điểm {}): {}", d.getMacAddress(), d.getLocationId(), e.getMessage());
+                                return java.util.Map.entry(d, GwnRouterPorts.unreachable());
+                            }
+                        }, pool))
+                        .toList()
+                        .stream()
+                        .map(java.util.concurrent.CompletableFuture::join)
+                        .toList();
+            } finally {
+                pool.shutdown();
+            }
+        }
+
+        int updated = 0, unreachable = 0;
+        for (var entry : results) {
+            NetworkDevice d = entry.getKey();
+            GwnRouterPorts ports = entry.getValue();
+            if (!ports.apiReachable()) { unreachable++; continue; } // không ghi đè khi không đọc được
+            int on = 0;
+            int total = ports.lanUpBySilk().size(); // tổng cổng LAN RJ45 (đã loại SFP ở parseRouterPorts)
+            for (Boolean up : ports.lanUpBySilk().values()) {
+                if (Boolean.TRUE.equals(up)) on++;
+            }
+            String countKey = on + "/" + total;
+            if (!countKey.equals(lastPublishedCounts.get(d.getLocationId()))) {
+                locationRepository.updateApCounts(d.getLocationId(), on, total);
+                lastPublishedCounts.put(d.getLocationId(), countKey);
+                updated++;
             }
         }
         if (updated > 0 || unreachable > 0) {

@@ -13,13 +13,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service("rbac")
 public class RolePermissionService {
 
     private final RolePermissionRepository repository;
     private final AuditService auditService;
+    private final Map<String, Optional<RolePermissionDto>> permissionCache = new ConcurrentHashMap<>();
+    private volatile List<RolePermissionDto> allPermissionsCache;
+    private volatile boolean defaultsEnsured = false;
 
     public RolePermissionService(RolePermissionRepository repository, AuditService auditService) {
         this.repository = repository;
@@ -28,29 +33,48 @@ public class RolePermissionService {
 
     @Transactional
     public List<RolePermissionDto> getAllPermissions() {
-        ensureDefaultPermissions();
-        return repository.findAll().stream()
+        ensureDefaultPermissionsIfNeeded();
+        List<RolePermissionDto> cached = allPermissionsCache;
+        if (cached != null) {
+            return cached;
+        }
+        List<RolePermissionDto> loaded = repository.findAll().stream()
                 .map(RolePermissionDto::from)
                 .toList();
+        allPermissionsCache = loaded;
+        return loaded;
     }
 
     @Transactional
     public List<RolePermissionDto> getPermissionsByRole(String roleName) {
-        ensureDefaultPermissions();
+        ensureDefaultPermissionsIfNeeded();
         return repository.findByRoleName(roleName).stream()
                 .map(RolePermissionDto::from)
                 .toList();
+    }
+
+    private void ensureDefaultPermissionsIfNeeded() {
+        if (!defaultsEnsured) {
+            ensureDefaultPermissions();
+        }
+    }
+
+    private void invalidateCache() {
+        permissionCache.clear();
+        allPermissionsCache = null;
     }
 
     @Transactional
     public void ensureDefaultPermissions() {
         String[] modules = {"LOCATIONS", "DEVICES", "CAMPAIGNS", "INCIDENTS", "USERS", "SETTINGS"};
         String[] roles = {"ROLE_SOTTTT_ADMIN", "ROLE_COMMUNE_OFFICER"};
+        boolean repaired = false;
 
         for (String role : roles) {
             List<RolePermission> rolePerms = repository.findByRoleName(role);
             boolean needsRepair = rolePerms.isEmpty() || rolePerms.stream().noneMatch(RolePermission::isCanView);
             if (needsRepair) {
+                repaired = true;
                 for (String module : modules) {
                     RolePermission perm = repository.findByRoleNameAndModuleName(role, module)
                             .orElseGet(() -> {
@@ -67,6 +91,10 @@ public class RolePermissionService {
                     repository.save(perm);
                 }
             }
+        }
+        defaultsEnsured = true;
+        if (repaired) {
+            invalidateCache();
         }
     }
 
@@ -87,13 +115,14 @@ public class RolePermissionService {
         perm.setCanApprove(request.getCanApprove());
 
         RolePermission saved = repository.save(perm);
+        invalidateCache();
 
         auditService.recordEvent(
                 AuditAction.ROLE_PERMISSION_UPDATE,
                 currentUsername,
                 "SYSTEM",
                 "ROLE_PERMISSION",
-                saved.getId().toString(),
+                saved.getId() != null ? saved.getId().toString() : "",
                 "Cập nhật ma trận phân quyền cho vai trò: " + saved.getRoleName() + " trên phân hệ: " + saved.getModuleName()
         );
 
@@ -110,7 +139,6 @@ public class RolePermissionService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
     public boolean hasPermission(String moduleName, String action) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated()) {
@@ -124,24 +152,25 @@ public class RolePermissionService {
             }
         }
 
+        String normalizedAction = action != null ? action.toUpperCase() : "";
         for (GrantedAuthority authority : auth.getAuthorities()) {
             String role = authority.getAuthority();
             if (!role.startsWith("ROLE_")) {
                 role = "ROLE_" + role;
             }
 
-            Optional<RolePermission> permOpt = repository.findByRoleNameAndModuleName(role, moduleName);
+            Optional<RolePermissionDto> permOpt = findCachedPermission(role, moduleName);
             if (permOpt.isEmpty()) {
                 if ("ROLE_COMMUNE_OFFICER".equals(role)) {
-                    permOpt = repository.findByRoleNameAndModuleName("ROLE_DISTRICT_OFFICER", moduleName);
+                    permOpt = findCachedPermission("ROLE_DISTRICT_OFFICER", moduleName);
                 } else if ("ROLE_DISTRICT_OFFICER".equals(role)) {
-                    permOpt = repository.findByRoleNameAndModuleName("ROLE_COMMUNE_OFFICER", moduleName);
+                    permOpt = findCachedPermission("ROLE_COMMUNE_OFFICER", moduleName);
                 }
             }
 
             if (permOpt.isPresent()) {
-                RolePermission perm = permOpt.get();
-                boolean allowed = switch (action.toUpperCase()) {
+                RolePermissionDto perm = permOpt.get();
+                boolean allowed = switch (normalizedAction) {
                     case "VIEW" -> perm.isCanView();
                     case "CREATE" -> perm.isCanCreate();
                     case "EDIT" -> perm.isCanEdit();
@@ -153,13 +182,19 @@ public class RolePermissionService {
                     return true;
                 }
             } else {
-                if (getDefaultPermission(role, moduleName, action.toUpperCase())) {
+                if (getDefaultPermission(role, moduleName, normalizedAction)) {
                     return true;
                 }
             }
         }
 
         return false;
+    }
+
+    private Optional<RolePermissionDto> findCachedPermission(String role, String moduleName) {
+        String key = role + "|" + moduleName;
+        return permissionCache.computeIfAbsent(key,
+                k -> repository.findByRoleNameAndModuleName(role, moduleName).map(RolePermissionDto::from));
     }
 
     private boolean getDefaultPermission(String role, String moduleName, String action) {

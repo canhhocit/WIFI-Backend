@@ -12,30 +12,53 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class SystemSettingService {
 
     private final SystemSettingRepository repository;
     private final AuditService auditService;
+    private volatile List<SystemSettingDto> allSettingsCache;
+    private final Map<String, SystemSettingDto> settingByKeyCache = new ConcurrentHashMap<>();
 
     public SystemSettingService(SystemSettingRepository repository, AuditService auditService) {
         this.repository = repository;
         this.auditService = auditService;
     }
 
-    @Transactional(readOnly = true)
     public List<SystemSettingDto> getAllSettings() {
-        return repository.findAll().stream()
+        List<SystemSettingDto> cached = allSettingsCache;
+        if (cached != null) {
+            return cached;
+        }
+        List<SystemSettingDto> loaded = repository.findAll().stream()
                 .map(SystemSettingDto::from)
                 .toList();
+        allSettingsCache = loaded;
+        loaded.forEach(dto -> {
+            if (dto.getSettingKey() != null) {
+                settingByKeyCache.put(dto.getSettingKey(), dto);
+            }
+        });
+        return loaded;
     }
 
-    @Transactional(readOnly = true)
     public SystemSettingDto getSettingByKey(String key) {
+        if (key != null) {
+            SystemSettingDto cached = settingByKeyCache.get(key);
+            if (cached != null) {
+                return cached;
+            }
+        }
         SystemSetting setting = repository.findBySettingKey(key)
                 .orElseThrow(() -> new ResourceNotFoundException("SystemSetting", "key", key));
-        return SystemSettingDto.from(setting);
+        SystemSettingDto dto = SystemSettingDto.from(setting);
+        if (key != null) {
+            settingByKeyCache.put(key, dto);
+        }
+        return dto;
     }
 
     @Transactional
@@ -56,17 +79,22 @@ public class SystemSettingService {
         setting.setUpdatedAt(Instant.now());
 
         SystemSetting saved = repository.save(setting);
+        SystemSettingDto savedDto = SystemSettingDto.from(saved);
+        allSettingsCache = null;
+        if (savedDto.getSettingKey() != null) {
+            settingByKeyCache.put(savedDto.getSettingKey(), savedDto);
+        }
 
         auditService.recordEvent(
                 AuditAction.SYSTEM_SETTING_UPDATE,
                 currentUsername,
                 "SYSTEM",
                 "SYSTEM_SETTING",
-                saved.getId().toString(),
+                saved.getId() != null ? saved.getId().toString() : "",
                 "Cập nhật tham số hệ thống: " + key + " từ [" + oldValue + "] sang [" + saved.getSettingValue() + "]"
         );
 
-        return SystemSettingDto.from(saved);
+        return savedDto;
     }
 }
 

@@ -336,9 +336,16 @@ public class NetworkDeviceService {
      */
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public Map<String, Object> getGwnPortStatus(Long locationId) {
-        java.util.List<NetworkDevice> scope = locationId != null
-                ? deviceRepository.findByLocationId(locationId)
-                : deviceRepository.findAll();
+        java.util.List<NetworkDevice> scope;
+        if (locationId != null) {
+            scope = deviceRepository.findByLocationId(locationId);
+        } else {
+            java.util.List<NetworkDevice> routers = deviceRepository.findRouters();
+            NetworkDevice firstRouter = routers.isEmpty() ? null : routers.get(0);
+            scope = (firstRouter != null && firstRouter.getLocationId() != null)
+                    ? deviceRepository.findByLocationId(firstRouter.getLocationId())
+                    : routers;
+        }
         Map<String, NetworkDevice> meshByPort = new java.util.HashMap<>();
         NetworkDevice gwnRouter = null;
         for (NetworkDevice d : scope) {
@@ -689,42 +696,59 @@ public class NetworkDeviceService {
             Instant now = Instant.now();
             Long devLocationId = dev.getLocationId();
             List<com.wificaptive.sessions.entity.GuestSession> activeSessions =
-                    guestSessionRepository.findByStatusWithLocation(com.wificaptive.sessions.entity.SessionStatus.AUTHORIZED).stream()
-                            .filter(s -> s.getLocation() != null
-                                    && devLocationId.equals(s.getLocation().getId())
-                                    && (s.getExpiresAt() == null || s.getExpiresAt().isAfter(now)))
-                            .toList();
-            List<com.wificaptive.gateway.dto.GwnClientDto> fallbackClients = new ArrayList<>();
-            for (var s : activeSessions) {
-                var live = (networkIdOverride != null && !networkIdOverride.isBlank())
-                        ? gwnCloudGatewayAdapter.fetchClientInfoFromCloud(s.getMacAddress(), networkIdOverride)
-                        : gwnCloudGatewayAdapter.fetchClientInfoFromCloud(s.getMacAddress());
-                String host = (live.exists() && live.hostname() != null && !live.hostname().isBlank())
-                        ? live.hostname()
-                        : (s.getGuestName() != null ? s.getGuestName() : "Khách Wi-Fi");
-                String ip = (live.exists() && live.ipv4() != null && !live.ipv4().isBlank())
-                        ? live.ipv4()
-                        : s.getIpAddress();
-                long rx = live.exists() && live.rxBytes() > 0 ? live.rxBytes() : (s.getBytesDownloaded() != null ? s.getBytesDownloaded() : 0L);
-                long tx = live.exists() && live.txBytes() > 0 ? live.txBytes() : (s.getBytesUploaded() != null ? s.getBytesUploaded() : 0L);
-                long connectSec = s.getAuthorizedAt() != null ? Math.max(0L, now.getEpochSecond() - s.getAuthorizedAt().getEpochSecond()) : 0L;
-                fallbackClients.add(new com.wificaptive.gateway.dto.GwnClientDto(
-                        s.getMacAddress().toUpperCase(),
-                        ip,
-                        host,
-                        "WiFi Cong Cong Hai Phong",
-                        dev.getMacAddress(),
-                        dev.getModel() != null ? dev.getModel() : "GWN7002",
-                        live.exists() && live.wired() ? "LAN/Mesh" : "Wi-Fi",
-                        null,
-                        rx,
-                        tx,
-                        connectSec,
-                        null,
-                        live.exists() && live.wired()
-                ));
+                    guestSessionRepository.findActiveByLocationIdAndStatus(
+                            devLocationId,
+                            com.wificaptive.sessions.entity.SessionStatus.AUTHORIZED,
+                            now,
+                            org.springframework.data.domain.PageRequest.of(0, 200)
+                    );
+            if (activeSessions.isEmpty()) {
+                return List.of();
             }
-            return fallbackClients;
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(
+                    Math.min(8, activeSessions.size()),
+                    r -> {
+                        Thread t = new Thread(r, "gwn-client-enrich");
+                        t.setDaemon(true);
+                        return t;
+                    }
+            );
+            try {
+                List<java.util.concurrent.CompletableFuture<com.wificaptive.gateway.dto.GwnClientDto>> futures = activeSessions.stream()
+                        .map(s -> java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                            var live = (networkIdOverride != null && !networkIdOverride.isBlank())
+                                    ? gwnCloudGatewayAdapter.fetchClientInfoFromCloud(s.getMacAddress(), networkIdOverride)
+                                    : gwnCloudGatewayAdapter.fetchClientInfoFromCloud(s.getMacAddress());
+                            String host = (live.exists() && live.hostname() != null && !live.hostname().isBlank())
+                                    ? live.hostname()
+                                    : (s.getGuestName() != null ? s.getGuestName() : "Khách Wi-Fi");
+                            String ip = (live.exists() && live.ipv4() != null && !live.ipv4().isBlank())
+                                    ? live.ipv4()
+                                    : s.getIpAddress();
+                            long rx = live.exists() && live.rxBytes() > 0 ? live.rxBytes() : (s.getBytesDownloaded() != null ? s.getBytesDownloaded() : 0L);
+                            long tx = live.exists() && live.txBytes() > 0 ? live.txBytes() : (s.getBytesUploaded() != null ? s.getBytesUploaded() : 0L);
+                            long connectSec = s.getAuthorizedAt() != null ? Math.max(0L, now.getEpochSecond() - s.getAuthorizedAt().getEpochSecond()) : 0L;
+                            return new com.wificaptive.gateway.dto.GwnClientDto(
+                                    s.getMacAddress().toUpperCase(),
+                                    ip,
+                                    host,
+                                    "WiFi Cong Cong Hai Phong",
+                                    dev.getMacAddress(),
+                                    dev.getModel() != null ? dev.getModel() : "GWN7002",
+                                    live.exists() && live.wired() ? "LAN/Mesh" : "Wi-Fi",
+                                    null,
+                                    rx,
+                                    tx,
+                                    connectSec,
+                                    null,
+                                    live.exists() && live.wired()
+                            );
+                        }, pool))
+                        .toList();
+                return futures.stream().map(java.util.concurrent.CompletableFuture::join).toList();
+            } finally {
+                pool.shutdown();
+            }
         }
         return cloudClients;
     }

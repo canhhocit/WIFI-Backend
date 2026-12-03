@@ -53,6 +53,31 @@ public class PortalService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.wificaptive.gateway.radius.EmbeddedRadiusServer embeddedRadiusServer;
 
+    @org.springframework.beans.factory.annotation.Value("${app.gateway.gwn-cloud.async-bypass-on-login:false}")
+    private boolean asyncBypassOnLogin = false;
+
+    @org.springframework.beans.factory.annotation.Value("${app.gateway.gwn-cloud.bypass-on-login:true}")
+    private boolean bypassOnLogin = true;
+
+    private record CachedRouterInfo(String routerMac, String gwnNetworkId, Instant expiresAt) {
+        boolean isExpired() {
+            return Instant.now().isAfter(expiresAt);
+        }
+    }
+
+    private final java.util.Map<Long, CachedRouterInfo> primaryRouterCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private final java.util.concurrent.ExecutorService gatewayAsyncExecutor = new java.util.concurrent.ThreadPoolExecutor(
+            4, 16, 60L, java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.LinkedBlockingQueue<>(5000),
+            r -> {
+                Thread t = new Thread(r, "gwn-async-bypass");
+                t.setDaemon(true);
+                return t;
+            },
+            new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy()
+    );
+
     // 1. In-memory cache for infrastructure MACs (AP/Router/Gateway/Switch) - Eliminates 8,000 findAll() scan on every hit
     private final java.util.Set<String> infraMacCache = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private volatile Instant lastInfraMacRefresh = Instant.EPOCH;
@@ -60,6 +85,7 @@ public class PortalService {
 
     // 2. In-memory cache for location base metadata (Location, Campaign, Survey, Template) - Eliminates 6 DB queries per hit
     private final java.util.Map<String, CachedLocationPortalData> portalDataCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Map<String, Object> portalLoadLocks = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long PORTAL_CACHE_TTL_MINUTES = 10;
 
     private static class CachedLocationPortalData {
@@ -134,6 +160,11 @@ public class PortalService {
         refreshInfraMacCacheIfNeeded();
     }
 
+    @jakarta.annotation.PreDestroy
+    public void shutdown() {
+        gatewayAsyncExecutor.shutdown();
+    }
+
     private void refreshInfraMacCacheIfNeeded() {
         if (networkDeviceRepository == null) return;
         Instant now = Instant.now();
@@ -167,7 +198,8 @@ public class PortalService {
 
     public void invalidatePortalCache() {
         portalDataCache.clear();
-        log.info("[PortalService] Invalidated portal metadata cache");
+        primaryRouterCache.clear();
+        log.info("[PortalService] Invalidated portal metadata and router cache");
     }
 
     @Transactional(readOnly = true)
@@ -214,80 +246,88 @@ public class PortalService {
         return response;
     }
 
-    private synchronized CachedLocationPortalData loadAndCachePortalData(String locationSlug, String apMac, String cacheKey) {
+    private CachedLocationPortalData loadAndCachePortalData(String locationSlug, String apMac, String cacheKey) {
         CachedLocationPortalData existing = portalDataCache.get(cacheKey);
         if (existing != null && !existing.isExpired()) {
             return existing;
         }
 
-        WifiLocation location = null;
-        if (StringUtils.hasText(locationSlug)) {
-            location = locationRepository.findBySlug(locationSlug.trim())
-                    .orElse(null);
-        }
-
-        // Auto-resolve location by AP / Gateway MAC address if locationSlug was not provided or not matched
-        if (location == null && StringUtils.hasText(apMac) && networkDeviceRepository != null) {
-            String cleanMac = normalizeMacAddress(apMac);
-            var deviceOpt = networkDeviceRepository.findByMacAddress(cleanMac);
-            if (deviceOpt.isPresent() && deviceOpt.get().getLocation() != null && deviceOpt.get().getLocation().isActive()) {
-                location = deviceOpt.get().getLocation();
-                log.info("[Portal] Auto-resolved location '{}' from AP MAC '{}'", location.getName(), cleanMac);
+        Object loadLock = portalLoadLocks.computeIfAbsent(cacheKey, k -> new Object());
+        synchronized (loadLock) {
+            existing = portalDataCache.get(cacheKey);
+            if (existing != null && !existing.isExpired()) {
+                return existing;
             }
-        }
 
-        if (location == null) {
-            location = locationRepository.findBySlug("hp-hb-nvh01")
-                    .orElseGet(() -> {
-                        List<WifiLocation> activeLocations = locationRepository.findByActiveTrue();
-                        return activeLocations.isEmpty() ? null : activeLocations.get(0);
-                    });
-        }
+            WifiLocation location = null;
+            if (StringUtils.hasText(locationSlug)) {
+                location = locationRepository.findBySlug(locationSlug.trim())
+                        .orElse(null);
+            }
 
-        if (location == null || !location.isActive()) {
-            throw new ResourceNotFoundException("Active Wi-Fi location not found for captive portal initialization");
-        }
-
-        LocationDto locDto = LocationDto.from(location);
-
-        com.wificaptive.campaigns.dto.CampaignDto campaignDto = null;
-        com.wificaptive.surveys.dto.SurveyDto surveyDto = null;
-
-        if (campaignService != null) {
-            com.wificaptive.campaigns.entity.Campaign activeCampaign = campaignService.getActiveCampaignForLocation(
-                    location.getId(),
-                    location.getAdminUnitId()
-            );
-            if (activeCampaign != null) {
-                campaignDto = com.wificaptive.campaigns.dto.CampaignDto.from(activeCampaign);
-                if (surveyService != null) {
-                    surveyDto = surveyService.getActiveSurveyForCampaign(activeCampaign.getId());
+            // Auto-resolve location by AP / Gateway MAC address if locationSlug was not provided or not matched
+            if (location == null && StringUtils.hasText(apMac) && networkDeviceRepository != null) {
+                String cleanMac = normalizeMacAddress(apMac);
+                var deviceOpt = networkDeviceRepository.findByMacAddress(cleanMac);
+                if (deviceOpt.isPresent() && deviceOpt.get().getLocation() != null && deviceOpt.get().getLocation().isActive()) {
+                    location = deviceOpt.get().getLocation();
+                    log.info("[Portal] Auto-resolved location '{}' from AP MAC '{}'", location.getName(), cleanMac);
                 }
             }
-        }
 
-        if (surveyDto == null && surveyService != null) {
-            surveyDto = surveyService.getLatestActiveSurvey();
-        }
+            if (location == null) {
+                location = locationRepository.findBySlug("hp-hb-nvh01")
+                        .orElseGet(() -> {
+                            List<WifiLocation> activeLocations = locationRepository.findByActiveTrue();
+                            return activeLocations.isEmpty() ? null : activeLocations.get(0);
+                        });
+            }
 
-        com.wificaptive.portal.template.dto.PortalTemplateDto templateDto = null;
-        if (portalTemplateService != null) {
-            templateDto = portalTemplateService.getDefaultOrActive();
-        }
+            if (location == null || !location.isActive()) {
+                throw new ResourceNotFoundException("Active Wi-Fi location not found for captive portal initialization");
+            }
 
-        CachedLocationPortalData data = new CachedLocationPortalData(
-                locDto,
-                campaignDto,
-                surveyDto,
-                templateDto,
-                Instant.now().plus(PORTAL_CACHE_TTL_MINUTES, ChronoUnit.MINUTES)
-        );
+            LocationDto locDto = LocationDto.from(location);
 
-        portalDataCache.put(cacheKey, data);
-        if (location.getSlug() != null) {
-            portalDataCache.put(location.getSlug().trim().toLowerCase(), data);
+            com.wificaptive.campaigns.dto.CampaignDto campaignDto = null;
+            com.wificaptive.surveys.dto.SurveyDto surveyDto = null;
+
+            if (campaignService != null) {
+                com.wificaptive.campaigns.entity.Campaign activeCampaign = campaignService.getActiveCampaignForLocation(
+                        location.getId(),
+                        location.getAdminUnitId()
+                );
+                if (activeCampaign != null) {
+                    campaignDto = com.wificaptive.campaigns.dto.CampaignDto.from(activeCampaign);
+                    if (surveyService != null) {
+                        surveyDto = surveyService.getActiveSurveyForCampaign(activeCampaign.getId());
+                    }
+                }
+            }
+
+            if (surveyDto == null && surveyService != null) {
+                surveyDto = surveyService.getLatestActiveSurvey();
+            }
+
+            com.wificaptive.portal.template.dto.PortalTemplateDto templateDto = null;
+            if (portalTemplateService != null) {
+                templateDto = portalTemplateService.getDefaultOrActive();
+            }
+
+            CachedLocationPortalData data = new CachedLocationPortalData(
+                    locDto,
+                    campaignDto,
+                    surveyDto,
+                    templateDto,
+                    Instant.now().plus(PORTAL_CACHE_TTL_MINUTES, ChronoUnit.MINUTES)
+            );
+
+            portalDataCache.put(cacheKey, data);
+            if (location.getSlug() != null) {
+                portalDataCache.put(location.getSlug().trim().toLowerCase(), data);
+            }
+            return data;
         }
-        return data;
     }
 
     public GuestLoginResponse authenticateGuest(GuestLoginRequest request, HttpServletRequest httpRequest) {
@@ -320,16 +360,101 @@ public class PortalService {
         Instant now = Instant.now();
 
         // Close any prior active sessions for this device first (renewal / re-authentication)
+        var liveGwnAdapter = resolveLiveGwnAdapter();
+        boolean useAsyncGwn = asyncBypassOnLogin && liveGwnAdapter != null;
+
         List<GuestSession> existingActive = sessionRepository.findActiveSessionsByMac(macAddress, now);
         if (!existingActive.isEmpty()) {
             for (GuestSession prior : existingActive) {
                 log.info("Closing previous session {} for MAC {} due to re-authentication", prior.getId(), macAddress);
-                revokeGatewayForLocation(prior.getId(), macAddress, clientIp, prior.getGatewayReference(), prior.getLocation());
+                if (useAsyncGwn) {
+                    if (bypassOnLogin) {
+                        CachedRouterInfo priorRouter = resolvePrimaryRouterInfo(prior.getLocation());
+                        Long pId = prior.getId();
+                        String pRef = prior.getGatewayReference();
+                        gatewayAsyncExecutor.submit(() -> {
+                            try {
+                                liveGwnAdapter.revokeSessionForRouter(
+                                        pId, macAddress, clientIp, pRef,
+                                        priorRouter != null ? priorRouter.routerMac() : null,
+                                        priorRouter != null ? priorRouter.gwnNetworkId() : null);
+                            } catch (Exception e) {
+                                log.debug("[Async GWN] Revoke prior session {} error: {}", pId, e.getMessage());
+                            }
+                        });
+                    }
+                } else {
+                    revokeGatewayForLocation(prior.getId(), macAddress, clientIp, prior.getGatewayReference(), prior.getLocation());
+                }
                 prior.setStatus(SessionStatus.EXPIRED);
                 prior.setRevokedAt(now);
                 prior.setRevokeReason("Đăng nhập phiên mới thay thế");
             }
             sessionRepository.saveAll(existingActive);
+        }
+
+        // Fast non-blocking path for Production GWN + RADIUS: commit session once, warm Redis, release Tomcat thread immediately
+        if (useAsyncGwn) {
+            String sessionToken = "sess_" + UUID.randomUUID().toString().replace("-", "");
+            String gatewayRef = "GWN-RAD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+            int durationMin = location.getSessionDurationMinutes() != null ? location.getSessionDurationMinutes() : 120;
+
+            GuestSession session = new GuestSession();
+            session.setSessionToken(sessionToken);
+            session.setLocation(location);
+            session.setDevice(device);
+            session.setMacAddress(macAddress);
+            session.setIpAddress(clientIp);
+            session.setGuestName(StringUtils.hasText(request.getGuestName()) ? request.getGuestName().trim() : "Guest User");
+            session.setGuestContact(StringUtils.hasText(request.getGuestContact()) ? request.getGuestContact().trim() : null);
+            session.setConsentGiven(true);
+            session.setConsentTimestamp(now);
+            session.setStatus(SessionStatus.AUTHORIZED);
+            session.setAuthorizedAt(now);
+            session.setExpiresAt(now.plus(durationMin, ChronoUnit.MINUTES));
+            session.setGatewayReference(gatewayRef);
+
+            GuestSession savedSession = sessionRepository.save(session);
+
+            if (embeddedRadiusServer != null) {
+                embeddedRadiusServer.cacheAuthorizedSession(macAddress, savedSession.getExpiresAt());
+            }
+
+            if (bypassOnLogin) {
+                CachedRouterInfo routerInfo = resolvePrimaryRouterInfo(location);
+                Long sId = savedSession.getId();
+                gatewayAsyncExecutor.submit(() -> {
+                    try {
+                        liveGwnAdapter.authorizeSessionForRouter(
+                                sId, macAddress, clientIp, durationMin,
+                                routerInfo != null ? routerInfo.routerMac() : null,
+                                routerInfo != null ? routerInfo.gwnNetworkId() : null);
+                    } catch (Exception e) {
+                        log.warn("[Async GWN] Background bypass failed for session {}: {}", sId, e.getMessage());
+                    }
+                });
+            }
+
+            auditService.recordEvent(
+                    AuditAction.SESSION_CREATE,
+                    "guest:" + macAddress,
+                    clientIp,
+                    "SESSION",
+                    savedSession.getId().toString(),
+                    bypassOnLogin ? "Guest session authorized (RADIUS + Async GWN)" : "Guest session authorized (RADIUS)"
+            );
+
+            GuestLoginResponse response = new GuestLoginResponse();
+            response.setSessionId(savedSession.getId());
+            response.setSessionToken(savedSession.getSessionToken());
+            response.setLocationName(location.getName());
+            response.setDurationMinutes(durationMin);
+            response.setStatus(SessionStatus.AUTHORIZED);
+            response.setSimulated(false);
+            response.setSimulatedNotice("Network access authorized via RADIUS + async gateway.");
+            response.setExpiresAt(savedSession.getExpiresAt());
+            response.setMessage("Internet access granted. Welcome to " + location.getName() + "!");
+            return response;
         }
 
         // 1. Prepare session in memory
@@ -420,7 +545,7 @@ public class PortalService {
         // Check dynamic expiration
         if (session.getStatus() == SessionStatus.AUTHORIZED && session.getExpiresAt() != null && session.getExpiresAt().isBefore(now)) {
             log.info("Session {} token {} reached TTL, marking as EXPIRED", session.getId(), token);
-            gatewayAdapter.revokeSession(session.getId(), session.getMacAddress(), session.getIpAddress(), session.getGatewayReference());
+            revokeGatewayAsyncOrSync(session);
             session.setStatus(SessionStatus.EXPIRED);
             session.setRevokedAt(now);
             session.setRevokeReason("Hết thời gian sử dụng (TTL)");
@@ -468,7 +593,7 @@ public class PortalService {
                 .orElseThrow(() -> new ResourceNotFoundException("GuestSession", "token", token));
 
         if (session.getStatus() == SessionStatus.AUTHORIZED) {
-            gatewayAdapter.revokeSession(session.getId(), session.getMacAddress(), session.getIpAddress(), session.getGatewayReference());
+            revokeGatewayAsyncOrSync(session);
             session.setStatus(SessionStatus.REVOKED);
             session.setRevokedAt(Instant.now());
             session.setRevokedBy("guest");
@@ -491,6 +616,45 @@ public class PortalService {
         return getGuestSessionStatus(token);
     }
 
+    private void revokeGatewayAsyncOrSync(GuestSession session) {
+        com.wificaptive.gateway.adapter.GwnCloudGatewayAdapter liveGwnAdapter = unwrapGwnAdapter();
+        if (asyncBypassOnLogin && liveGwnAdapter != null && liveGwnAdapter.isLiveCredentialsConfigured()) {
+            CachedRouterInfo routerInfo = resolvePrimaryRouterInfo(session.getLocation());
+            Long sId = session.getId();
+            String mac = session.getMacAddress();
+            String ip = session.getIpAddress();
+            String gwRef = session.getGatewayReference();
+            gatewayAsyncExecutor.submit(() -> {
+                try {
+                    liveGwnAdapter.revokeSessionForRouter(
+                            sId, mac, ip, gwRef,
+                            routerInfo != null ? routerInfo.routerMac() : null,
+                            routerInfo != null ? routerInfo.gwnNetworkId() : null);
+                } catch (Exception e) {
+                    log.warn("[Async GWN] Background revoke failed for session {}: {}", sId, e.getMessage());
+                }
+            });
+            return;
+        }
+        gatewayAdapter.revokeSession(session.getId(), session.getMacAddress(), session.getIpAddress(), session.getGatewayReference());
+    }
+
+    private com.wificaptive.gateway.adapter.GwnCloudGatewayAdapter unwrapGwnAdapter() {
+        if (gatewayAdapter instanceof com.wificaptive.gateway.adapter.GwnCloudGatewayAdapter gwnAdapter) {
+            return gwnAdapter;
+        }
+        if (gatewayAdapter instanceof com.wificaptive.gateway.adapter.DelegatingGatewayAdapter delegating
+                && delegating.getActiveDelegate() instanceof com.wificaptive.gateway.adapter.GwnCloudGatewayAdapter gwnAdapter) {
+            return gwnAdapter;
+        }
+        return null;
+    }
+
+    private com.wificaptive.gateway.adapter.GwnCloudGatewayAdapter resolveLiveGwnAdapter() {
+        var gwn = unwrapGwnAdapter();
+        return (gwn != null && gwn.isLiveCredentialsConfigured()) ? gwn : null;
+    }
+
     private GatewayAuthResult authorizeGatewayForLocation(
             Long sessionId,
             String clientMac,
@@ -498,10 +662,11 @@ public class PortalService {
             Integer durationMinutes,
             WifiLocation location
     ) {
-        if (gatewayAdapter instanceof com.wificaptive.gateway.adapter.GwnCloudGatewayAdapter gwnAdapter) {
-            com.wificaptive.devices.entity.NetworkDevice router = resolvePrimaryRouter(location);
-            String routerMac = router != null ? router.getMacAddress() : null;
-            String netId = router != null ? router.getGwnNetworkId() : null;
+        var gwnAdapter = unwrapGwnAdapter();
+        if (gwnAdapter != null) {
+            CachedRouterInfo router = resolvePrimaryRouterInfo(location);
+            String routerMac = router != null ? router.routerMac() : null;
+            String netId = router != null ? router.gwnNetworkId() : null;
             return gwnAdapter.authorizeSessionForRouter(
                     sessionId, clientMac, clientIp, durationMinutes, routerMac, netId);
         }
@@ -515,14 +680,33 @@ public class PortalService {
             String gatewayReference,
             WifiLocation location
     ) {
-        if (gatewayAdapter instanceof com.wificaptive.gateway.adapter.GwnCloudGatewayAdapter gwnAdapter) {
-            com.wificaptive.devices.entity.NetworkDevice router = resolvePrimaryRouter(location);
-            String routerMac = router != null ? router.getMacAddress() : null;
-            String netId = router != null ? router.getGwnNetworkId() : null;
+        var gwnAdapter = unwrapGwnAdapter();
+        if (gwnAdapter != null) {
+            CachedRouterInfo router = resolvePrimaryRouterInfo(location);
+            String routerMac = router != null ? router.routerMac() : null;
+            String netId = router != null ? router.gwnNetworkId() : null;
             gwnAdapter.revokeSessionForRouter(sessionId, clientMac, clientIp, gatewayReference, routerMac, netId);
             return;
         }
         gatewayAdapter.revokeSession(sessionId, clientMac, clientIp, gatewayReference);
+    }
+
+    private CachedRouterInfo resolvePrimaryRouterInfo(WifiLocation location) {
+        if (location == null || location.getId() == null || networkDeviceRepository == null) {
+            return null;
+        }
+        CachedRouterInfo cached = primaryRouterCache.get(location.getId());
+        if (cached != null && !cached.isExpired()) {
+            return cached;
+        }
+        com.wificaptive.devices.entity.NetworkDevice router = resolvePrimaryRouter(location);
+        CachedRouterInfo info = new CachedRouterInfo(
+                router != null ? router.getMacAddress() : null,
+                router != null ? router.getGwnNetworkId() : null,
+                Instant.now().plusSeconds(300)
+        );
+        primaryRouterCache.put(location.getId(), info);
+        return info;
     }
 
     private com.wificaptive.devices.entity.NetworkDevice resolvePrimaryRouter(WifiLocation location) {

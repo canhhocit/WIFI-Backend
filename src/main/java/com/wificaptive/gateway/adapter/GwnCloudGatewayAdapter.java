@@ -73,7 +73,7 @@ public class GwnCloudGatewayAdapter implements GatewayAdapter {
     private volatile Instant tokenExpiresAt = Instant.MIN;
 
     // Short-lived cache for GWN router LAN port status to deduplicate scheduler/UI calls
-    private static final long PORT_CACHE_TTL_SECONDS = 45L;
+    private static final long PORT_CACHE_TTL_SECONDS = 240L;
     private final java.util.concurrent.ConcurrentHashMap<String, CachedRouterPorts> routerPortsCache =
             new java.util.concurrent.ConcurrentHashMap<>();
 
