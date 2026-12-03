@@ -271,7 +271,7 @@ guest_lines = [
     'if [ ! -e "$backup" ] && [ -f "$dest" ]; then cp -a "$dest" "$backup"; fi',
     'install -o www-data -g www-data -m 0644 "$jar" "${dest}.new-' + build_num + '"',
     'mv -f "${dest}.new-' + build_num + '" "$dest"',
-    "actual=$(sha256sum \"$dest\" | cut -d' ' -f1)",
+    'actual=$(sha256sum "$dest" | cut -d" " -f1)',
     'test "$actual" = "' + expected_hash + '"',
     "if systemctl is-active --quiet wifi-backend.service; then",
     "  echo DR_BACKEND_BECAME_ACTIVE_DURING_SYNC; exit 21",
@@ -279,7 +279,7 @@ guest_lines = [
     'rm -f "$jar"',
     'echo "DR_STANDBY_ARTIFACT_SYNCED sha256=$actual"',
 ]
-guest = "\n".join(guest_lines) + "\n"
+guest = chr(10).join(guest_lines) + chr(10)
 run(ssh_base + ["bash -s"], input_data=guest.encode("utf-8"))
 
 if os.path.exists(marker):
