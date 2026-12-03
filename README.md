@@ -278,6 +278,7 @@ mvn clean compile
 mvn spring-boot:run
 ```
 Kiểm tra sức khỏe ứng dụng tại `http://localhost:8081/actuator/health` (hoặc cổng cấu hình trong `SERVER_PORT`).
+Mọi response Backend có header `X-Wifi-Deployment-Site` (`DC`, `DR`, `LOCAL` hoặc `UNKNOWN`). Có thể đặt `WIFI_DEPLOYMENT_SITE` để ghi đè nhãn; profile `prod` mặc định là `DC`.
 
 ---
 
