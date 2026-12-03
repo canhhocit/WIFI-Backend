@@ -209,7 +209,7 @@ public class OpenSearchLogService {
             filters.add(Map.of("wildcard", Map.of("clientMacLower", Map.of("value", "*" + cleanLower + "*"))));
         }
         if (locationId != null) {
-            filters.add(Map.of("term", Map.of("locationId", locationId)));
+            filters.add(Map.of("term", Map.of("locationId", locationId.toString())));
         }
 
         Map<String, Object> rangeSpec = new LinkedHashMap<>();
@@ -381,13 +381,13 @@ public class OpenSearchLogService {
                       "template": {
                         "mappings": {
                           "properties": {
-                            "id": { "type": "long" },
-                            "sessionId": { "type": "long" },
+                            "id": { "type": "keyword" },
+                            "sessionId": { "type": "keyword" },
                             "sessionToken": { "type": "keyword" },
                             "clientMac": { "type": "keyword" },
                             "clientMacLower": { "type": "keyword" },
                             "clientIp": { "type": "ip" },
-                            "locationId": { "type": "long" },
+                            "locationId": { "type": "keyword" },
                             "locationName": { "type": "text" },
                             "phoneNumber": { "type": "keyword" },
                             "authenticatedAt": { "type": "date" },
@@ -412,12 +412,12 @@ public class OpenSearchLogService {
 
     private AccessLogRetentionDto mapDocToDto(JsonNode src) {
         return new AccessLogRetentionDto(
-                src.hasNonNull("id") ? UUID.fromString(src.get("id").asText()) : null,
-                src.hasNonNull("sessionId") ? UUID.fromString(src.get("sessionId").asText()) : null,
+                parseUuidOrNull(src.path("id").asText(null)),
+                parseUuidOrNull(src.path("sessionId").asText(null)),
                 src.path("sessionToken").asText(null),
                 src.path("clientMac").asText(""),
                 src.path("clientIp").asText("0.0.0.0"),
-                src.hasNonNull("locationId") ? UUID.fromString(src.get("locationId").asText()) : null,
+                parseUuidOrNull(src.path("locationId").asText(null)),
                 src.path("locationName").asText(null),
                 src.path("phoneNumber").asText(null),
                 parseInstant(src.path("authenticatedAt").asText(null)),
@@ -429,6 +429,15 @@ public class OpenSearchLogService {
                 parseInstant(src.path("retainedUntil").asText(null)),
                 parseInstant(src.path("createdAt").asText(null))
         );
+    }
+
+    private UUID parseUuidOrNull(String text) {
+        if (text == null || text.isBlank() || "null".equalsIgnoreCase(text)) return null;
+        try {
+            return UUID.fromString(text.trim());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private Instant parseInstant(String text) {
