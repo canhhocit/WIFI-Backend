@@ -1,5 +1,7 @@
 package com.wificaptive.devices;
 
+import java.util.UUID;
+
 import com.wificaptive.audit.service.AuditService;
 import com.wificaptive.devices.dto.DeviceSwapRequest;
 import com.wificaptive.devices.dto.DeviceSyncSummaryDto;
@@ -61,11 +63,11 @@ class NetworkDeviceServiceTest {
     @BeforeEach
     void setUp() {
         location = new WifiLocation();
-        location.setId(1L);
+        location.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         location.setName("NVH Cát Bà");
 
         oldDevice = new NetworkDevice();
-        oldDevice.setId(10L);
+        oldDevice.setId(UUID.fromString("00000000-0000-0000-0000-000000000010"));
         oldDevice.setDeviceType("ROUTER");
         oldDevice.setSerialNumber("SN-OLD-001");
         oldDevice.setMacAddress("00:1A:2B:3C:4D:5E");
@@ -76,8 +78,8 @@ class NetworkDeviceServiceTest {
     @Test
     void testSwapDevice_success() {
         DeviceSwapRequest req = new DeviceSwapRequest();
-        req.setLocationId(1L);
-        req.setOldDeviceId(10L);
+        req.setLocationId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
+        req.setOldDeviceId(UUID.fromString("00000000-0000-0000-0000-000000000010"));
         req.setDeviceType("ROUTER");
         req.setNewSerialNumber("SN-NEW-999");
         req.setNewMacAddress("00:1A:2B:3C:4D:99");
@@ -85,13 +87,13 @@ class NetworkDeviceServiceTest {
         req.setNewVendor("Mikrotik");
         req.setSwapReason("Cháy cổng WAN do sét đánh");
 
-        when(locationRepository.findById(1L)).thenReturn(Optional.of(location));
-        when(deviceRepository.findById(10L)).thenReturn(Optional.of(oldDevice));
+        when(locationRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000001"))).thenReturn(Optional.of(location));
+        when(deviceRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000010"))).thenReturn(Optional.of(oldDevice));
         when(deviceRepository.existsByMacAddress("00:1A:2B:3C:4D:99")).thenReturn(false);
         when(deviceRepository.existsBySerialNumber("SN-NEW-999")).thenReturn(false);
         when(deviceRepository.save(any(NetworkDevice.class))).thenAnswer(inv -> {
             NetworkDevice dev = inv.getArgument(0);
-            if (dev.getId() == null) dev.setId(20L);
+            if (dev.getId() == null) dev.setId(UUID.fromString("00000000-0000-0000-0000-000000000020"));
             return dev;
         });
 
@@ -118,7 +120,7 @@ class NetworkDeviceServiceTest {
                 "1.0.9.15",
                 20,
                 55,
-                7200L
+                UUID.fromString("00000000-0000-0000-0000-000000007200")
         );
         when(gwnCloudGatewayAdapter.fetchDevicesFromCloud()).thenReturn(List.of(cloudDev));
         when(deviceRepository.findByMacAddress("00:1A:2B:3C:4D:5E")).thenReturn(Optional.of(oldDevice));
@@ -136,12 +138,12 @@ class NetworkDeviceServiceTest {
 
     @Test
     void testRebootDevice_success() {
-        when(deviceRepository.findById(10L)).thenReturn(Optional.of(oldDevice));
+        when(deviceRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000010"))).thenReturn(Optional.of(oldDevice));
         when(gwnCloudGatewayAdapter.rebootDeviceOnCloud("00:1A:2B:3C:4D:5E"))
                 .thenReturn(GwnRebootResult.success("Reboot ok", "00:1A:2B:3C:4D:5E", true, 50));
         when(deviceRepository.save(any(NetworkDevice.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        NetworkDeviceDto result = deviceService.rebootDevice(10L, "admin");
+        NetworkDeviceDto result = deviceService.rebootDevice(UUID.fromString("00000000-0000-0000-0000-000000000010"), "admin");
 
         assertThat(result).isNotNull();
         assertThat(oldDevice.getStatus()).isEqualTo("REBOOTING");
@@ -170,7 +172,7 @@ class NetworkDeviceServiceTest {
 
         assertThat(summary).isNotNull();
         assertThat(oldDevice.getStatus()).isEqualTo("OFFLINE");
-        verify(incidentTicketService).recordDeviceFailureIncident(eq(1L), eq(10L), any(), eq("00:1A:2B:3C:4D:5E"), any());
+        verify(incidentTicketService).recordDeviceFailureIncident(eq(UUID.fromString("00000000-0000-0000-0000-000000000001")), eq(UUID.fromString("00000000-0000-0000-0000-000000000010")), any(), eq("00:1A:2B:3C:4D:5E"), any());
     }
 
     @Test
@@ -187,7 +189,7 @@ class NetworkDeviceServiceTest {
 
         assertThat(result).isNotNull();
         assertThat(result.getStatus()).isEqualTo("OFFLINE");
-        verify(incidentTicketService).recordDeviceFailureIncident(eq(1L), eq(10L), any(), eq("00:1A:2B:3C:4D:5E"), any());
+        verify(incidentTicketService).recordDeviceFailureIncident(eq(UUID.fromString("00000000-0000-0000-0000-000000000001")), eq(UUID.fromString("00000000-0000-0000-0000-000000000010")), any(), eq("00:1A:2B:3C:4D:5E"), any());
         verify(auditService).recordEvent(any(), any(), any(), any(), any(), any());
     }
 
@@ -195,11 +197,11 @@ class NetworkDeviceServiceTest {
     void testSyncFromGrandstream_newDevices_classifiesRouterAndApWithoutDefaultLocation() {
         GwnDeviceSyncDto routerDto = new GwnDeviceSyncDto(
                 "EC:74:D7:98:B0:42", "GWN7002", "GWN7002", "Grandstream",
-                "192.168.80.1", "ONLINE", "1.0.11.18", 10, 35, 1000L
+                "192.168.80.1", "ONLINE", "1.0.11.18", 10, 35, UUID.fromString("00000000-0000-0000-0000-000000001000")
         );
         GwnDeviceSyncDto apDto = new GwnDeviceSyncDto(
                 "C0:74:AD:11:22:33", "GWN7660", "GWN7660", "Grandstream",
-                "192.168.80.20", "ONLINE", "1.0.25.10", 8, 30, 1000L
+                "192.168.80.20", "ONLINE", "1.0.25.10", 8, 30, UUID.fromString("00000000-0000-0000-0000-000000001000")
         );
 
         when(gwnCloudGatewayAdapter.fetchDevicesFromCloud()).thenReturn(List.of(routerDto, apDto));
@@ -236,7 +238,7 @@ class NetworkDeviceServiceTest {
     void testCreateAndAssignDeviceToLocation_success() {
         com.wificaptive.devices.dto.NetworkDeviceUpsertRequest req =
                 new com.wificaptive.devices.dto.NetworkDeviceUpsertRequest();
-        req.setLocationId(1L);
+        req.setLocationId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         req.setName("Router chính NVH");
         req.setDeviceType("ROUTER");
         req.setMacAddress("ec-74-d7-98-b0-99");
@@ -247,17 +249,17 @@ class NetworkDeviceServiceTest {
 
         when(deviceRepository.existsByMacAddress("EC:74:D7:98:B0:99")).thenReturn(false);
         when(deviceRepository.existsBySerialNumber("EC74D798B099")).thenReturn(false);
-        when(locationRepository.findById(1L)).thenReturn(Optional.of(location));
+        when(locationRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000001"))).thenReturn(Optional.of(location));
         when(deviceRepository.save(any(NetworkDevice.class))).thenAnswer(inv -> {
             NetworkDevice d = inv.getArgument(0);
-            d.setId(55L);
+            d.setId(UUID.fromString("00000000-0000-0000-0000-000000000055"));
             return d;
         });
 
         NetworkDeviceDto created = deviceService.createDevice(req, "admin");
 
-        assertThat(created.getId()).isEqualTo(55L);
-        assertThat(created.getLocationId()).isEqualTo(1L);
+        assertThat(created.getId()).isEqualTo(UUID.fromString("00000000-0000-0000-0000-000000000055"));
+        assertThat(created.getLocationId()).isEqualTo(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         assertThat(created.getName()).isEqualTo("Router chính NVH");
         assertThat(created.getMacAddress()).isEqualTo("EC:74:D7:98:B0:99");
         assertThat(created.getGwnNetworkId()).isEqualTo("2214");
@@ -266,17 +268,17 @@ class NetworkDeviceServiceTest {
         com.wificaptive.devices.dto.AssignDeviceLocationRequest unassignReq =
                 new com.wificaptive.devices.dto.AssignDeviceLocationRequest();
         unassignReq.setLocationId(null);
-        when(deviceRepository.findById(55L)).thenReturn(Optional.of(oldDevice));
+        when(deviceRepository.findById(UUID.fromString("00000000-0000-0000-0000-000000000055"))).thenReturn(Optional.of(oldDevice));
 
-        NetworkDeviceDto unassigned = deviceService.assignDeviceToLocation(55L, unassignReq, "admin");
+        NetworkDeviceDto unassigned = deviceService.assignDeviceToLocation(UUID.fromString("00000000-0000-0000-0000-000000000055"), unassignReq, "admin");
         assertThat(unassigned.getLocationId()).isNull();
     }
 
     @Test
     void testGetGwnPortStatusByLocation_whenNoRouterAssigned_returnsEmptyWithoutDefaultFallback() {
-        when(deviceRepository.findByLocationId(2L)).thenReturn(List.of());
+        when(deviceRepository.findByLocationId(UUID.fromString("00000000-0000-0000-0000-000000000002"))).thenReturn(List.of());
 
-        java.util.Map<String, Object> result = deviceService.getGwnPortStatus(2L);
+        java.util.Map<String, Object> result = deviceService.getGwnPortStatus(UUID.fromString("00000000-0000-0000-0000-000000000002"));
 
         assertThat(result.get("apiReachable")).isEqualTo(false);
         assertThat(result.get("routerAssigned")).isEqualTo(false);
@@ -291,11 +293,11 @@ class NetworkDeviceServiceTest {
         java.util.Map<String, Boolean> lan = new java.util.LinkedHashMap<>();
         lan.put("4", true);
         lan.put("5", false);
-        when(deviceRepository.findByLocationId(1L)).thenReturn(List.of(oldDevice));
+        when(deviceRepository.findByLocationId(UUID.fromString("00000000-0000-0000-0000-000000000001"))).thenReturn(List.of(oldDevice));
         when(gwnCloudGatewayAdapter.fetchRouterPorts("001A2B3C4D5E", "2214"))
                 .thenReturn(new com.wificaptive.gateway.dto.GwnRouterPorts(true, lan));
 
-        java.util.Map<String, Object> result = deviceService.getGwnPortStatus(1L);
+        java.util.Map<String, Object> result = deviceService.getGwnPortStatus(UUID.fromString("00000000-0000-0000-0000-000000000001"));
 
         assertThat(result.get("apiReachable")).isEqualTo(true);
         assertThat(result.get("routerAssigned")).isEqualTo(true);

@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,7 +41,7 @@ class NetworkDeviceImportServiceTest {
         service = new NetworkDeviceImportService(repo, locRepo, mock(AuditService.class));
 
         WifiLocation loc = new WifiLocation();
-        loc.setId(1L);
+        loc.setId(UUID.randomUUID());
         loc.setLocationCode("NVH-0001");
         when(locRepo.findByLocationCodeAndDeletedFalse("NVH-0001")).thenReturn(Optional.of(loc));
         when(locRepo.findByLocationCodeAndDeletedFalse("NVH-XXXX")).thenReturn(Optional.empty());
@@ -105,7 +106,7 @@ class NetworkDeviceImportServiceTest {
     @Test
     void updatesExistingDeviceSerialAndResetsCredential() throws Exception {
         NetworkDevice existing = new NetworkDevice();
-        existing.setId(9L);
+        existing.setId(UUID.randomUUID());
         existing.setMacAddress("24:0B:2B:47:2A:22");
         existing.setSerialNumber("240B2B472A22");
         existing.setDeviceType("ACCESS_POINT");

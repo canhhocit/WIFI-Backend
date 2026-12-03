@@ -1,5 +1,7 @@
 package com.wificaptive.devices.mesh;
 
+import java.util.UUID;
+
 import com.wificaptive.devices.entity.NetworkDevice;
 import com.wificaptive.devices.repository.NetworkDeviceRepository;
 import com.wificaptive.gateway.adapter.GwnCloudGatewayAdapter;
@@ -32,12 +34,12 @@ class GwnPortIncidentSchedulerTest {
         incidents = mock(IncidentTicketService.class);
 
         NetworkDevice router = new NetworkDevice();
-        router.setId(1L);
+        router.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         router.setDeviceType("ROUTER");
         router.setModel("GWN7002");
 
         NetworkDevice meshOnLan4 = new NetworkDevice();
-        meshOnLan4.setId(2L);
+        meshOnLan4.setId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
         meshOnLan4.setDeviceType("ACCESS_POINT");
         meshOnLan4.setModel("vAP-32X6V1");
         meshOnLan4.setVendor("Viettel High Tech");

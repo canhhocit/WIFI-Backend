@@ -1,5 +1,7 @@
 package com.wificaptive.devices.mesh;
 
+import java.util.UUID;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wificaptive.devices.entity.NetworkDevice;
@@ -44,14 +46,14 @@ class MeshAgentControllerTest {
         controller = new MeshAgentController(monitor, repo, om, hash, true);
 
         device = new NetworkDevice();
-        device.setId(5L);
+        device.setId(UUID.fromString("00000000-0000-0000-0000-000000000005"));
         device.setDeviceType("ACCESS_POINT");
         device.setModel("vAP-32X6V1");
         device.setMacAddress("24:0B:2B:47:2A:22");
         device.setIpAddress("192.168.80.111");
         device.setStatus("UNKNOWN");
         when(repo.findByMacAddress("24:0B:2B:47:2A:22")).thenReturn(Optional.of(device));
-        when(repo.findById(5L)).thenReturn(Optional.of(device));
+        when(repo.findById(UUID.fromString("00000000-0000-0000-0000-000000000005"))).thenReturn(Optional.of(device));
         when(repo.findAll()).thenReturn(List.of(device));
     }
 
@@ -146,7 +148,7 @@ class MeshAgentControllerTest {
         // Mesh mới chưa có trong CSDL -> server tự tạo thiết bị từ dữ liệu mesh tự báo (không seed cứng).
         when(repo.findByMacAddress("24:0B:2B:99:88:77")).thenReturn(Optional.empty());
         NetworkDevice created = new NetworkDevice();
-        created.setId(77L);
+        created.setId(UUID.fromString("00000000-0000-0000-0000-000000000077"));
         when(repo.save(any(NetworkDevice.class))).thenAnswer(inv -> {
             NetworkDevice d = inv.getArgument(0);
             created.setDeviceType(d.getDeviceType());
@@ -157,7 +159,7 @@ class MeshAgentControllerTest {
             created.setIpAddress(d.getIpAddress());
             return created;
         });
-        when(repo.findById(77L)).thenReturn(Optional.of(created));
+        when(repo.findById(UUID.fromString("00000000-0000-0000-0000-000000000077"))).thenReturn(Optional.of(created));
 
         String topo = om.writeValueAsString("{\"topology information\":[{\"Serial number\":\"VTNEWAP0001\","
                 + "\"Firmware version\":\"V1.6.6_VN\",\"Product class\":\"vAP-32X6V1\",\"Radio Info\":[{\"channel\":36,"
@@ -203,7 +205,7 @@ class MeshAgentControllerTest {
         controller.setLocationRepository(locRepo);
 
         com.wificaptive.locations.entity.WifiLocation loc = new com.wificaptive.locations.entity.WifiLocation();
-        loc.setId(12L);
+        loc.setId(UUID.fromString("00000000-0000-0000-0000-000000000012"));
         loc.setName("Nhà văn hóa Số 1");
         loc.setLocationCode("NVH-0001");
 
@@ -211,7 +213,7 @@ class MeshAgentControllerTest {
         when(repo.findByMacAddress("24:0B:2B:99:88:66")).thenReturn(Optional.empty());
         when(repo.findBySerialNumber("VTNEWAP0002")).thenReturn(Optional.empty());
         NetworkDevice created = new NetworkDevice();
-        created.setId(88L);
+        created.setId(UUID.fromString("00000000-0000-0000-0000-000000000088"));
         created.setDeviceType("ACCESS_POINT");
         created.setMacAddress("24:0B:2B:99:88:66");
         created.setSerialNumber("VTNEWAP0002");
@@ -219,7 +221,7 @@ class MeshAgentControllerTest {
         created.setVendor("Viettel High Tech");
         created.setLocation(loc);
         when(repo.save(any(NetworkDevice.class))).thenReturn(created);
-        when(repo.findById(88L)).thenReturn(Optional.of(created));
+        when(repo.findById(UUID.fromString("00000000-0000-0000-0000-000000000088"))).thenReturn(Optional.of(created));
 
         String topo = om.writeValueAsString("{\"topology information\":[{\"Serial number\":\"VTNEWAP0002\","
                 + "\"Firmware version\":\"V1.6.6_VN\",\"Product class\":\"vAP-32X6V1\",\"Radio Info\":[]}]}");
@@ -231,7 +233,7 @@ class MeshAgentControllerTest {
         assertEquals(1, res.get("accepted"));
         ArgumentCaptor<NetworkDevice> cap = ArgumentCaptor.forClass(NetworkDevice.class);
         verify(repo, atLeastOnce()).save(cap.capture());
-        assertEquals(12L, cap.getValue().getLocation().getId());
+        assertEquals(UUID.fromString("00000000-0000-0000-0000-000000000012"), cap.getValue().getLocation().getId());
     }
 
     private static PlatformTransactionManager mockTx() {

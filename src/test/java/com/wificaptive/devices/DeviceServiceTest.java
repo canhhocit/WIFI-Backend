@@ -12,6 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,18 +35,19 @@ class DeviceServiceTest {
         DeviceService service = new DeviceService(deviceRepository, auditService, guestSessionService);
 
         Device dev = new Device("aa:bb:cc:11:22:33", "192.168.80.10", "Client-2233", "Mozilla", "Android");
-        dev.setId(5L);
+        UUID deviceId = UUID.randomUUID();
+        dev.setId(deviceId);
         dev.setBlocked(false);
 
-        when(deviceRepository.findById(5L)).thenReturn(Optional.of(dev));
+        when(deviceRepository.findById(deviceId)).thenReturn(Optional.of(dev));
         when(deviceRepository.save(any(Device.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        DeviceDto blockedDto = service.toggleBlockDevice(5L, true, "admin");
+        DeviceDto blockedDto = service.toggleBlockDevice(deviceId, true, "admin");
         assertThat(blockedDto.isBlocked()).isTrue();
         verify(guestSessionService).enforceHardwareMacBlock(
                 "aa:bb:cc:11:22:33", "admin", "Thiết bị bị chặn từ trang Quản lý thiết bị");
 
-        DeviceDto unblockedDto = service.toggleBlockDevice(5L, false, "admin");
+        DeviceDto unblockedDto = service.toggleBlockDevice(deviceId, false, "admin");
         assertThat(unblockedDto.isBlocked()).isFalse();
         verify(guestSessionService).releaseHardwareMacBlock("aa:bb:cc:11:22:33");
     }

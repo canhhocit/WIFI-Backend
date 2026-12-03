@@ -1,5 +1,7 @@
 package com.wificaptive.devices.mesh;
 
+import java.util.UUID;
+
 import com.wificaptive.devices.entity.NetworkDevice;
 import com.wificaptive.devices.repository.NetworkDeviceRepository;
 import com.wificaptive.incidents.service.IncidentTicketService;
@@ -39,7 +41,7 @@ class MeshApMonitorServiceTest {
         when(txm.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
 
         device = new NetworkDevice();
-        device.setId(7L);
+        device.setId(UUID.fromString("00000000-0000-0000-0000-000000000007"));
         device.setDeviceType("ACCESS_POINT");
         device.setModel("vAP-32X6V1");
         device.setVendor("Viettel High Tech");
@@ -47,7 +49,7 @@ class MeshApMonitorServiceTest {
         device.setSerialNumber(SERIAL);
         device.setIpAddress(HOST);
         device.setStatus("UNKNOWN");
-        when(repo.findById(7L)).thenReturn(Optional.of(device));
+        when(repo.findById(UUID.fromString("00000000-0000-0000-0000-000000000007"))).thenReturn(Optional.of(device));
     }
 
     private MeshApMonitorService service(String managed) {
@@ -57,7 +59,7 @@ class MeshApMonitorServiceTest {
     private static MeshApSnapshotDto live() {
         Instant now = Instant.now();
         return new MeshApSnapshotDto(null, null, "LIVE", "ok", now, now, SERIAL, "vAP-32X6V1", "V1.6.6_VN",
-                "vthomeap6", null, 100L, 30, 0.5, List.of(), List.of(), null);
+                "vthomeap6", null, UUID.fromString("00000000-0000-0000-0000-000000000100"), 30, 0.5, List.of(), List.of(), null);
     }
 
     private static MeshApException authFailed() {
@@ -144,7 +146,7 @@ class MeshApMonitorServiceTest {
 
         assertEquals("UNREACHABLE", s.monitoringMode());
         assertEquals("OFFLINE", device.getStatus());
-        verify(incidents).recordDeviceFailureIncident(any(), eq(7L), anyString(), eq("24:0B:2B:47:2A:22"), anyString());
+        verify(incidents).recordDeviceFailureIncident(any(), eq(UUID.fromString("00000000-0000-0000-0000-000000000007")), anyString(), eq("24:0B:2B:47:2A:22"), anyString());
     }
 
     /** Máy chủ (như SIT) không đọc trực tiếp mesh, không có agent -> on/off lấy từ GWN Cloud. */
@@ -165,7 +167,7 @@ class MeshApMonitorServiceTest {
         assertEquals("OFFLINE", device.getStatus());
         assertEquals(MeshApMonitorService.SOURCE_GWN_OFFLINE, svc.monitoringSource(device));
         verify(incidents, atLeastOnce())
-                .recordDeviceFailureIncident(any(), eq(7L), anyString(), eq("24:0B:2B:47:2A:22"), anyString());
+                .recordDeviceFailureIncident(any(), eq(UUID.fromString("00000000-0000-0000-0000-000000000007")), anyString(), eq("24:0B:2B:47:2A:22"), anyString());
     }
 
     @Test
@@ -176,7 +178,7 @@ class MeshApMonitorServiceTest {
         svc.ingestGwnStatus(device, true, "thấy lại");
 
         assertEquals("ONLINE", device.getStatus());
-        verify(incidents).resolveDeviceRecoveredIncidents(eq(7L), anyString());
+        verify(incidents).resolveDeviceRecoveredIncidents(eq(UUID.fromString("00000000-0000-0000-0000-000000000007")), anyString());
         verify(incidents, never()).recordDeviceFailureIncident(any(), any(), anyString(), anyString(), anyString());
     }
 

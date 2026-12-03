@@ -1,5 +1,7 @@
 package com.wificaptive.devices.mesh;
 
+import java.util.UUID;
+
 import com.wificaptive.devices.entity.NetworkDevice;
 import com.wificaptive.devices.repository.NetworkDeviceRepository;
 import com.wificaptive.gateway.adapter.GwnCloudGatewayAdapter;
@@ -31,7 +33,7 @@ class MeshGwnStatusSchedulerTest {
         when(monitor.isAgentFed(any())).thenReturn(false);
 
         mesh = new NetworkDevice();
-        mesh.setId(5L);
+        mesh.setId(UUID.fromString("00000000-0000-0000-0000-000000000005"));
         mesh.setDeviceType("ACCESS_POINT");
         mesh.setModel("vAP-32X6V1");
         mesh.setVendor("Viettel High Tech");
@@ -95,7 +97,7 @@ class MeshGwnStatusSchedulerTest {
     @Test
     void skipsMeshAtLocationWithoutRouterInsteadOfUsingDefaultEnvRouter() {
         com.wificaptive.locations.entity.WifiLocation loc2 = new com.wificaptive.locations.entity.WifiLocation();
-        loc2.setId(2L);
+        loc2.setId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
         mesh.setLocation(loc2);
         when(repo.findAccessPoints()).thenReturn(List.of(mesh));
         when(repo.findRouters()).thenReturn(List.of());
@@ -112,12 +114,12 @@ class MeshGwnStatusSchedulerTest {
     @Test
     void usesSiteRouterPortsForLocationWithAssignedRouter() {
         com.wificaptive.locations.entity.WifiLocation loc2 = new com.wificaptive.locations.entity.WifiLocation();
-        loc2.setId(2L);
+        loc2.setId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
         mesh.setLocation(loc2);
         mesh.setGwnLanPort("5");
 
         NetworkDevice siteRouter = new NetworkDevice();
-        siteRouter.setId(99L);
+        siteRouter.setId(UUID.fromString("00000000-0000-0000-0000-000000000099"));
         siteRouter.setDeviceType("ROUTER");
         siteRouter.setMacAddress("AA:BB:CC:DD:EE:FF");
         siteRouter.setGwnNetworkId("3300");

@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -55,7 +56,7 @@ class AnalyticsServiceTest {
         when(sessionRepository.countActiveSessions(any())).thenReturn(10L);
         when(sessionRepository.countSessionsSince(any())).thenReturn(5L);
         when(locationRepository.countByDeletedFalse()).thenReturn(2L);
-        when(networkDeviceRepository.findOnlineRouterLocationIds()).thenReturn(Set.of(1L));
+        when(networkDeviceRepository.findOnlineRouterLocationIds()).thenReturn(Set.of(UUID.randomUUID()));
         when(locationRepository.findByActiveTrueAndDeletedFalse()).thenReturn(List.of());
         when(deviceRepository.count()).thenReturn(50L);
         when(gatewayAdapter.getStatus()).thenReturn(new GatewayStatusDto());

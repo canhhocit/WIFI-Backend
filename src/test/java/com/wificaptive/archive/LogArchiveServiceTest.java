@@ -113,64 +113,73 @@ class LogArchiveServiceTest {
     void testRunArchiveCycle_ZipsUploadsAggregatesDailyStatsAndDeletesOldData() throws Exception {
         Instant oldTs = Instant.now().minus(45, ChronoUnit.DAYS);
 
+        UUID sessionId = UUID.randomUUID();
+        UUID locationId = UUID.randomUUID();
+
         // Prepare GatewayTransaction
-        GatewayTransaction tx = new GatewayTransaction(100L, "AUTHORIZE", "GWN_CLOUD", false, true, 200, null, "{\"ok\":1}", 35L);
-        tx.setId(11L);
+        GatewayTransaction tx = new GatewayTransaction(sessionId, "AUTHORIZE", "GWN_CLOUD", false, true, 200, null, "{\"ok\":1}", 35L);
+        tx.setId(UUID.randomUUID());
         tx.setCreatedAt(oldTs);
         when(gatewayTxRepository.countByCreatedAtBefore(any())).thenReturn(1L);
-        when(gatewayTxRepository.findArchiveChunk(any(), anyLong(), any(Pageable.class)))
+        when(gatewayTxRepository.findArchiveChunk(any(), any(Instant.class), any(Pageable.class)))
                 .thenReturn(List.of(tx));
         when(gatewayTxRepository.deleteByIds(anyCollection())).thenReturn(1);
 
         // Prepare AccessLogRetention
+        UUID accessLogId = UUID.randomUUID();
         AccessLogRetention accessLog = new AccessLogRetention();
-        accessLog.setId(21L);
-        accessLog.setSessionId(100L);
+        accessLog.setId(accessLogId);
+        accessLog.setSessionId(sessionId);
         accessLog.setClientMac("AA:BB:CC:DD:EE:01");
         accessLog.setClientIp("192.168.80.10");
-        accessLog.setLocationId(5L);
+        accessLog.setLocationId(locationId);
         accessLog.setLocationName("NVH Test");
         accessLog.setAuthenticatedAt(oldTs);
         accessLog.setRetainedUntil(oldTs.plus(365, ChronoUnit.DAYS));
         when(accessLogRepository.countByAuthenticatedAtBefore(any())).thenReturn(1L);
-        when(accessLogRepository.findArchiveChunk(any(), anyLong(), any(Pageable.class)))
+        when(accessLogRepository.findArchiveChunk(any(), any(Instant.class), any(Pageable.class)))
                 .thenReturn(List.of(accessLog));
         when(accessLogRepository.deleteByIds(anyCollection())).thenReturn(1);
 
         // Prepare GuestSession projection rows
         Object[] sessRow = new Object[]{
-                100L, "tok-100", 5L, "NVH Test", 9L,
+                sessionId, "tok-100", locationId, "NVH Test", UUID.randomUUID(),
                 "AA:BB:CC:DD:EE:01", "192.168.80.10", "Nguyen Van A", "0912345678",
                 SessionStatus.EXPIRED, oldTs, oldTs.plus(60, ChronoUnit.MINUTES),
                 null, null, null, null, 2048L, 1024L, oldTs
         };
         when(guestSessionRepository.countArchivableSessionsBefore(any())).thenReturn(1L);
-        when(guestSessionRepository.findArchivableSessionChunk(any(), anyLong(), any(Pageable.class)))
+        when(guestSessionRepository.findArchivableSessionChunk(any(), any(Instant.class), any(Pageable.class)))
                 .thenReturn(List.<Object[]>of(sessRow));
         when(guestSessionRepository.deleteByIds(anyCollection())).thenReturn(1);
-        when(dailyStatsRepository.findByStatDateAndLocationIdAndStatus(any(), eq(5L), eq(SessionStatus.EXPIRED)))
+        when(dailyStatsRepository.findByStatDateAndLocationIdAndStatus(any(), eq(locationId), eq(SessionStatus.EXPIRED)))
                 .thenReturn(Optional.empty());
         when(dailyStatsRepository.save(any(DailyLocationSessionStats.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
 
         // Prepare AuditEvent
+        UUID auditId = UUID.randomUUID();
         AuditEvent audit = new AuditEvent(AuditAction.DEVICE_SYNC, "admin", "127.0.0.1", "DEVICE", "1", "Sync OK");
-        audit.setId(31L);
+        audit.setId(auditId);
         audit.setCreatedAt(oldTs);
         when(auditEventRepository.countByCreatedAtBefore(any())).thenReturn(1L);
-        when(auditEventRepository.findArchiveChunk(any(), anyLong(), any(Pageable.class)))
+        when(auditEventRepository.findArchiveChunk(any(), any(Instant.class), any(Pageable.class)))
                 .thenReturn(List.of(audit));
         when(auditEventRepository.deleteByIds(anyCollection())).thenReturn(1);
 
         // RememberedDevice & Template versions cleanup
         when(rememberedDeviceRepository.deleteByBypassOtpUntilBefore(any())).thenReturn(3);
-        PortalTemplateVersion v1 = new PortalTemplateVersion(); v1.setId(1L); v1.setTemplateId(1L); v1.setVersionNumber(3);
-        PortalTemplateVersion v2 = new PortalTemplateVersion(); v2.setId(2L); v2.setTemplateId(1L); v2.setVersionNumber(2);
-        PortalTemplateVersion v3 = new PortalTemplateVersion(); v3.setId(3L); v3.setTemplateId(1L); v3.setVersionNumber(1);
+        UUID tplId = UUID.randomUUID();
+        UUID v1Id = UUID.randomUUID();
+        UUID v2Id = UUID.randomUUID();
+        UUID v3Id = UUID.randomUUID();
+        PortalTemplateVersion v1 = new PortalTemplateVersion(); v1.setId(v1Id); v1.setTemplateId(tplId); v1.setVersionNumber(3);
+        PortalTemplateVersion v2 = new PortalTemplateVersion(); v2.setId(v2Id); v2.setTemplateId(tplId); v2.setVersionNumber(2);
+        PortalTemplateVersion v3 = new PortalTemplateVersion(); v3.setId(v3Id); v3.setTemplateId(tplId); v3.setVersionNumber(1);
         properties.setPortalTemplateMaxVersions(2);
-        when(templateVersionRepository.findDistinctTemplateIds()).thenReturn(List.of(1L));
-        when(templateVersionRepository.findByTemplateIdOrderByVersionNumberDesc(1L)).thenReturn(List.of(v1, v2, v3));
-        when(templateVersionRepository.deleteByIds(List.of(3L))).thenReturn(1);
+        when(templateVersionRepository.findDistinctTemplateIds()).thenReturn(List.of(tplId));
+        when(templateVersionRepository.findByTemplateIdOrderByVersionNumberDesc(tplId)).thenReturn(List.of(v1, v2, v3));
+        when(templateVersionRepository.deleteByIds(List.of(v3Id))).thenReturn(1);
 
         // Capture uploaded ZIP content in memory before temp file is deleted
         Map<String, byte[]> capturedZips = new LinkedHashMap<>();
@@ -185,7 +194,7 @@ class LogArchiveServiceTest {
                 });
         when(batchRepository.save(any(LogArchiveBatch.class))).thenAnswer(inv -> {
             LogArchiveBatch b = inv.getArgument(0);
-            b.setId((long) (capturedZips.size()));
+            b.setId(UUID.randomUUID());
             return b;
         });
 
@@ -218,25 +227,25 @@ class LogArchiveServiceTest {
 
         // Verify FK detachment runs strictly BEFORE guest session deletion
         InOrder inOrder = inOrder(gatewayTxRepository, guestSessionRepository);
-        inOrder.verify(gatewayTxRepository).clearSessionReferences(List.of(100L));
-        inOrder.verify(guestSessionRepository).deleteByIds(List.of(100L));
+        inOrder.verify(gatewayTxRepository).clearSessionReferences(List.of(sessionId));
+        inOrder.verify(guestSessionRepository).deleteByIds(List.of(sessionId));
 
-        verify(accessLogRepository).deleteByIds(List.of(21L));
-        verify(auditEventRepository).deleteByIds(List.of(31L));
+        verify(accessLogRepository).deleteByIds(List.of(accessLogId));
+        verify(auditEventRepository).deleteByIds(List.of(auditId));
     }
 
     @Test
     void testRunArchiveCycle_DoesNotDeleteDbWhenMinioUploadFails() {
         Instant oldTs = Instant.now().minus(45, ChronoUnit.DAYS);
         AccessLogRetention accessLog = new AccessLogRetention();
-        accessLog.setId(99L);
+        accessLog.setId(UUID.randomUUID());
         accessLog.setClientMac("AA:BB:CC:DD:EE:99");
         accessLog.setClientIp("192.168.80.99");
         accessLog.setAuthenticatedAt(oldTs);
         accessLog.setRetainedUntil(oldTs.plus(365, ChronoUnit.DAYS));
 
         when(accessLogRepository.countByAuthenticatedAtBefore(any())).thenReturn(1L);
-        when(accessLogRepository.findArchiveChunk(any(), anyLong(), any(Pageable.class)))
+        when(accessLogRepository.findArchiveChunk(any(), any(Instant.class), any(Pageable.class)))
                 .thenReturn(List.of(accessLog));
         when(storageService.storeArchiveFile(any(Path.class), anyString(), eq("application/zip")))
                 .thenThrow(new IllegalStateException("MinIO unreachable"));
@@ -288,7 +297,7 @@ class LogArchiveServiceTest {
     @Test
     void testPurgeExpiredMinioArchives_DeletesFromStorageAndMarksPurged() {
         LogArchiveBatch batch = new LogArchiveBatch();
-        batch.setId(5L);
+        batch.setId(UUID.randomUUID());
         batch.setStorageType("MINIO");
         batch.setBucketName("wifi-haiphong");
         batch.setObjectKey("archives/access-logs/2025/10/old.zip");

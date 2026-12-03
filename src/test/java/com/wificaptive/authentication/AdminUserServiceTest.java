@@ -20,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -55,7 +56,7 @@ class AdminUserServiceTest {
     @Test
     void testGetUsers_ReturnsPage() {
         AdminUser user = new AdminUser("admin_test", "hashed", "admin@hp.gov.vn", "Test User", AdminRole.ROLE_ADMIN, true);
-        user.setId(10L);
+        user.setId(UUID.randomUUID());
         when(adminUserRepository.findAll(any(PageRequest.class)))
                 .thenReturn(new PageImpl<>(List.of(user)));
 
@@ -80,7 +81,7 @@ class AdminUserServiceTest {
         when(passwordEncoder.encode("pass12345")).thenReturn("encodedSecret");
 
         AdminUser saved = new AdminUser("officer01", "encodedSecret", "officer01@hp.gov.vn", "Nguyen Van A", AdminRole.ROLE_DISTRICT_OFFICER, true);
-        saved.setId(101L);
+        saved.setId(UUID.randomUUID());
         when(adminUserRepository.save(any(AdminUser.class))).thenReturn(saved);
 
         AdminUserDto dto = adminUserService.createUser(req, "superadmin");
@@ -93,13 +94,14 @@ class AdminUserServiceTest {
 
     @Test
     void testUnlockUser_Success() {
+        UUID userId = UUID.randomUUID();
         AdminUser user = new AdminUser("locked_user", "hash", "locked@hp.gov.vn", "Locked", AdminRole.ROLE_ADMIN, true);
-        user.setId(20L);
+        user.setId(userId);
         user.setFailedLoginAttempts(5);
-        when(adminUserRepository.findById(20L)).thenReturn(Optional.of(user));
+        when(adminUserRepository.findById(userId)).thenReturn(Optional.of(user));
         when(adminUserRepository.save(any(AdminUser.class))).thenAnswer(i -> i.getArgument(0));
 
-        AdminUserDto dto = adminUserService.unlockUser(20L, "superadmin");
+        AdminUserDto dto = adminUserService.unlockUser(userId, "superadmin");
 
         assertNotNull(dto);
         assertEquals(0, dto.getFailedLoginAttempts());
