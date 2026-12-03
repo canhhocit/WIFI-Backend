@@ -241,6 +241,9 @@ ALTER TABLE gateway_transactions ADD COLUMN IF NOT EXISTS session_id_uuid UUID;
 -- network_devices
 ALTER TABLE network_devices ADD COLUMN IF NOT EXISTS location_id_uuid UUID;
 
+-- wifi_locations
+ALTER TABLE wifi_locations ADD COLUMN IF NOT EXISTS admin_unit_id_uuid UUID;
+
 -- device_telemetry_metrics (bảng bị bỏ sót - thêm vào)
 ALTER TABLE device_telemetry_metrics ADD COLUMN IF NOT EXISTS device_id_uuid   UUID;
 ALTER TABLE device_telemetry_metrics ADD COLUMN IF NOT EXISTS location_id_uuid UUID;
@@ -342,6 +345,22 @@ UPDATE device_swap_logs dsl
    SET location_id_uuid = wl.id_uuid
   FROM wifi_locations wl
  WHERE dsl.location_id = wl.id;
+
+UPDATE device_swap_logs dsl
+   SET old_device_id_uuid = nd.id_uuid
+  FROM network_devices nd
+ WHERE dsl.old_device_id = nd.id;
+
+UPDATE device_swap_logs dsl
+   SET new_device_id_uuid = nd.id_uuid
+  FROM network_devices nd
+ WHERE dsl.new_device_id = nd.id;
+
+-- wifi_locations FK
+UPDATE wifi_locations wl
+   SET admin_unit_id_uuid = au.id_uuid
+  FROM administrative_units au
+ WHERE wl.admin_unit_id = au.id;
 
 -- campaigns FK
 UPDATE campaigns c
@@ -532,6 +551,10 @@ ALTER TABLE gateway_transactions RENAME COLUMN session_id_uuid TO session_id;
 ALTER TABLE network_devices DROP COLUMN location_id;
 ALTER TABLE network_devices RENAME COLUMN location_id_uuid TO location_id;
 
+-- wifi_locations
+ALTER TABLE wifi_locations DROP COLUMN IF EXISTS admin_unit_id;
+ALTER TABLE wifi_locations RENAME COLUMN admin_unit_id_uuid TO admin_unit_id;
+
 -- device_telemetry_metrics (bảng bị bỏ sót - thêm vào)
 ALTER TABLE device_telemetry_metrics DROP COLUMN IF EXISTS device_id;
 ALTER TABLE device_telemetry_metrics RENAME COLUMN device_id_uuid TO device_id;
@@ -541,6 +564,10 @@ ALTER TABLE device_telemetry_metrics RENAME COLUMN location_id_uuid TO location_
 -- device_swap_logs
 ALTER TABLE device_swap_logs DROP COLUMN location_id;
 ALTER TABLE device_swap_logs RENAME COLUMN location_id_uuid TO location_id;
+ALTER TABLE device_swap_logs DROP COLUMN old_device_id;
+ALTER TABLE device_swap_logs RENAME COLUMN old_device_id_uuid TO old_device_id;
+ALTER TABLE device_swap_logs DROP COLUMN new_device_id;
+ALTER TABLE device_swap_logs RENAME COLUMN new_device_id_uuid TO new_device_id;
 
 -- campaigns
 ALTER TABLE campaigns DROP COLUMN IF EXISTS target_location_id;
@@ -681,12 +708,54 @@ ALTER TABLE device_swap_logs
 ALTER TABLE wifi_locations
     ADD CONSTRAINT fk_wl_admin_unit FOREIGN KEY (admin_unit_id) REFERENCES administrative_units(id);
 
+ALTER TABLE admin_users
+    ADD CONSTRAINT admin_users_admin_unit_id_fkey FOREIGN KEY (admin_unit_id) REFERENCES administrative_units(id);
+
 ALTER TABLE administrative_units
-    ADD CONSTRAINT fk_au_parent FOREIGN KEY (parent_id) REFERENCES administrative_units(id);
+    ADD CONSTRAINT fk_au_parent FOREIGN KEY (parent_id) REFERENCES administrative_units(id),
+    ADD CONSTRAINT administrative_units_merged_to_id_fkey FOREIGN KEY (merged_to_id) REFERENCES administrative_units(id);
+
+ALTER TABLE campaign_approvals
+    ADD CONSTRAINT campaign_approvals_campaign_id_fkey FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE;
+
+ALTER TABLE campaigns
+    ADD CONSTRAINT campaigns_target_admin_unit_id_fkey FOREIGN KEY (target_admin_unit_id) REFERENCES administrative_units(id),
+    ADD CONSTRAINT campaigns_target_location_id_fkey FOREIGN KEY (target_location_id) REFERENCES wifi_locations(id);
+
+ALTER TABLE citizen_issue_reports
+    ADD CONSTRAINT citizen_issue_reports_incident_ticket_id_fkey FOREIGN KEY (incident_ticket_id) REFERENCES incident_tickets(id),
+    ADD CONSTRAINT citizen_issue_reports_location_id_fkey FOREIGN KEY (location_id) REFERENCES wifi_locations(id);
+
+ALTER TABLE daily_location_session_stats
+    ADD CONSTRAINT daily_location_session_stats_location_id_fkey FOREIGN KEY (location_id) REFERENCES wifi_locations(id);
+
+ALTER TABLE incident_tickets
+    ADD CONSTRAINT incident_tickets_device_id_fkey FOREIGN KEY (device_id) REFERENCES network_devices(id),
+    ADD CONSTRAINT incident_tickets_location_id_fkey FOREIGN KEY (location_id) REFERENCES wifi_locations(id);
+
+ALTER TABLE incident_updates
+    ADD CONSTRAINT incident_updates_ticket_id_fkey FOREIGN KEY (ticket_id) REFERENCES incident_tickets(id);
+
+ALTER TABLE portal_template_versions
+    ADD CONSTRAINT fk_portal_template_version FOREIGN KEY (template_id) REFERENCES portal_templates(id) ON DELETE CASCADE;
+
+ALTER TABLE survey_branching_rules
+    ADD CONSTRAINT survey_branching_rules_next_question_id_fkey FOREIGN KEY (next_question_id) REFERENCES survey_questions(id),
+    ADD CONSTRAINT survey_branching_rules_question_id_fkey FOREIGN KEY (question_id) REFERENCES survey_questions(id);
+
+ALTER TABLE survey_questions
+    ADD CONSTRAINT survey_questions_survey_id_fkey FOREIGN KEY (survey_id) REFERENCES surveys(id);
+
+ALTER TABLE survey_responses
+    ADD CONSTRAINT survey_responses_location_id_fkey FOREIGN KEY (location_id) REFERENCES wifi_locations(id),
+    ADD CONSTRAINT survey_responses_survey_id_fkey FOREIGN KEY (survey_id) REFERENCES surveys(id);
+
+ALTER TABLE surveys
+    ADD CONSTRAINT surveys_campaign_id_fkey FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE SET NULL;
 
 ALTER TABLE location_group_members
-    ADD CONSTRAINT fk_lgm_location FOREIGN KEY (location_id) REFERENCES wifi_locations(id),
-    ADD CONSTRAINT fk_lgm_group    FOREIGN KEY (group_id)    REFERENCES location_groups(id);
+    ADD CONSTRAINT fk_lgm_location FOREIGN KEY (location_id) REFERENCES wifi_locations(id) ON DELETE CASCADE,
+    ADD CONSTRAINT fk_lgm_group    FOREIGN KEY (group_id)    REFERENCES location_groups(id) ON DELETE CASCADE;
 
 -- =============================================================================
 -- STEP 10: Rebuild indexes (all existing indexes on id columns are auto-rebuilt
