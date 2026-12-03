@@ -271,7 +271,7 @@ guest_lines = [
     'if [ ! -e "$backup" ] && [ -f "$dest" ]; then cp -a "$dest" "$backup"; fi',
     'install -o www-data -g www-data -m 0644 "$jar" "${dest}.new-' + build_num + '"',
     'mv -f "${dest}.new-' + build_num + '" "$dest"',
-    "actual=$(sha256sum \"$dest\" | awk '{print $1}')",
+    "actual=$(sha256sum \"$dest\" | cut -d' ' -f1)",
     'test "$actual" = "' + expected_hash + '"',
     "if systemctl is-active --quiet wifi-backend.service; then",
     "  echo DR_BACKEND_BECAME_ACTIVE_DURING_SYNC; exit 21",
