@@ -23,5 +23,5 @@ public interface CitizenIssueReportRepository extends JpaRepository<CitizenIssue
 
     Page<CitizenIssueReport> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
-    List<CitizenIssueReport> findByIncidentTicketId(Long incidentTicketId);
+    List<CitizenIssueReport> findByIncidentTicketId(UUID incidentTicketId);
 }
