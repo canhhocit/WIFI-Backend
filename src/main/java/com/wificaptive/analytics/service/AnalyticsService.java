@@ -44,7 +44,7 @@ public class AnalyticsService {
     }
 
     private volatile CachedOverview cachedOverview;
-    private static final long OVERVIEW_CACHE_TTL_MS = 15000; // 15s cache protects database under concurrent admin dashboard traffic
+    private static final long OVERVIEW_CACHE_TTL_MS = 60000; // 60s cache - reduces GROUP BY load at high CCU
 
     private static class CachedOverview {
         final DashboardOverviewDto dto;

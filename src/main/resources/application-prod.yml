@@ -82,7 +82,7 @@ app:
       session-sync-interval-ms: ${GWN_SESSION_SYNC_INTERVAL_MS:600000}
       session-sync-restore-expired: ${GWN_SESSION_SYNC_RESTORE_EXPIRED:false}
       async-bypass-on-login: ${GWN_ASYNC_BYPASS_ON_LOGIN:true}
-      bypass-on-login: ${GWN_BYPASS_ON_LOGIN:true}
+      bypass-on-login: ${GWN_BYPASS_ON_LOGIN:false}
 
   # Giám sát & Quét AP Mesh định kỳ (DC không có VPN tới LAN NVH -> tắt poll LAN trực tiếp, nhận qua GWN/Agent)
   mesh-ap:
