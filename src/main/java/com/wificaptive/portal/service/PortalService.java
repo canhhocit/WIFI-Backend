@@ -385,6 +385,9 @@ public class PortalService {
         // Close any prior active sessions for this device first (renewal / re-authentication)
         var liveGwnAdapter = resolveLiveGwnAdapter();
         boolean useAsyncGwn = asyncBypassOnLogin && liveGwnAdapter != null;
+        CachedRouterInfo loginRouterInfo = useAsyncGwn && bypassOnLogin
+                ? resolvePrimaryRouterInfo(location)
+                : null;
 
         List<GuestSession> existingActive = sessionRepository.findActiveSessionsByMac(macAddress, now);
         if (!existingActive.isEmpty()) {
@@ -393,18 +396,25 @@ public class PortalService {
                 if (useAsyncGwn) {
                     if (bypassOnLogin) {
                         CachedRouterInfo priorRouter = resolvePrimaryRouterInfo(prior.getLocation());
-                        UUID pId = prior.getId();
-                        String pRef = prior.getGatewayReference();
-                        gatewayAsyncExecutor.submit(() -> {
-                            try {
-                                liveGwnAdapter.revokeSessionForRouter(
-                                        pId, macAddress, clientIp, pRef,
-                                        priorRouter != null ? priorRouter.routerMac() : null,
-                                        priorRouter != null ? priorRouter.gwnNetworkId() : null);
-                            } catch (Exception e) {
-                                log.debug("[Async GWN] Revoke prior session {} error: {}", pId, e.getMessage());
-                            }
-                        });
+                        if (!sameGwnBypassScope(priorRouter, loginRouterInfo)) {
+                            UUID pId = prior.getId();
+                            String pRef = prior.getGatewayReference();
+                            gatewayAsyncExecutor.submit(() -> {
+                                try {
+                                    liveGwnAdapter.revokeSessionForRouter(
+                                            pId, macAddress, clientIp, pRef,
+                                            priorRouter != null ? priorRouter.routerMac() : null,
+                                            priorRouter != null ? priorRouter.gwnNetworkId() : null);
+                                } catch (Exception e) {
+                                    log.debug("[Async GWN] Revoke prior session {} error: {}", pId, e.getMessage());
+                                }
+                            });
+                        } else {
+                            // A re-login replaces the session for this MAC. Revoking the same
+                            // router/network asynchronously can race with the new authorization
+                            // and leave the device blocked after a successful login.
+                            log.debug("[Async GWN] Keeping bypass for MAC {} during re-authentication on the same router/network", macAddress);
+                        }
                     }
                 } else {
                     revokeGatewayForLocation(prior.getId(), macAddress, clientIp, prior.getGatewayReference(), prior.getLocation());
@@ -444,14 +454,13 @@ public class PortalService {
             }
 
             if (bypassOnLogin) {
-                CachedRouterInfo routerInfo = resolvePrimaryRouterInfo(location);
                 UUID sId = savedSession.getId();
                 gatewayAsyncExecutor.submit(() -> {
                     try {
                         liveGwnAdapter.authorizeSessionForRouter(
                                 sId, macAddress, clientIp, durationMin,
-                                routerInfo != null ? routerInfo.routerMac() : null,
-                                routerInfo != null ? routerInfo.gwnNetworkId() : null);
+                                loginRouterInfo != null ? loginRouterInfo.routerMac() : null,
+                                loginRouterInfo != null ? loginRouterInfo.gwnNetworkId() : null);
                     } catch (Exception e) {
                         log.warn("[Async GWN] Background bypass failed for session {}: {}", sId, e.getMessage());
                     }
@@ -730,6 +739,16 @@ public class PortalService {
         );
         primaryRouterCache.put(location.getId(), info);
         return info;
+    }
+
+    private boolean sameGwnBypassScope(CachedRouterInfo left, CachedRouterInfo right) {
+        if (left == null || right == null) {
+            return left == right;
+        }
+        boolean sameRouter = left.routerMac() == null
+                ? right.routerMac() == null
+                : left.routerMac().equalsIgnoreCase(right.routerMac());
+        return sameRouter && java.util.Objects.equals(left.gwnNetworkId(), right.gwnNetworkId());
     }
 
     private com.wificaptive.devices.entity.NetworkDevice resolvePrimaryRouter(WifiLocation location) {
