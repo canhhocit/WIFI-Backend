@@ -75,7 +75,7 @@ public class CampaignController {
     @PostMapping("/{id}/submit")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'EDIT') or @rbac.hasPermission('CAMPAIGNS', 'CREATE')")
     public ApiResponse<CampaignDto> submitForApproval(
-             UUID id,
+            @PathVariable("id") UUID id,
             Authentication auth) {
         String username = auth != null ? auth.getName() : "admin";
         CampaignDto dto = campaignService.submitForApproval(id, username);
@@ -87,7 +87,7 @@ public class CampaignController {
     @PostMapping("/{id}/approve")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'APPROVE')")
     public ApiResponse<CampaignDto> approveCampaign(
-             UUID id,
+            @PathVariable("id") UUID id,
             @RequestBody(required = false) ApproveCampaignRequest req,
             Authentication auth) {
         String username = auth != null ? auth.getName() : "approver";
@@ -100,7 +100,7 @@ public class CampaignController {
     @PostMapping("/{id}/reject")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'APPROVE')")
     public ApiResponse<CampaignDto> rejectCampaign(
-             UUID id,
+            @PathVariable("id") UUID id,
             @RequestBody(required = false) ApproveCampaignRequest req,
             Authentication auth) {
         String username = auth != null ? auth.getName() : "reviewer";
@@ -112,7 +112,7 @@ public class CampaignController {
     @PutMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'EDIT')")
     public ApiResponse<CampaignDto> updateCampaign(
-             UUID id,
+            @PathVariable("id") UUID id,
             @Valid @RequestBody CreateCampaignRequest req,
             Authentication auth) {
         String username = auth != null ? auth.getName() : "editor";
@@ -125,7 +125,7 @@ public class CampaignController {
     @DeleteMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('CAMPAIGNS', 'DELETE')")
     public ApiResponse<Void> deleteCampaign(
-             UUID id,
+            @PathVariable("id") UUID id,
             Authentication auth) {
         String username = auth != null ? auth.getName() : "admin";
         campaignService.deleteCampaign(id, username);
