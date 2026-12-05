@@ -56,7 +56,7 @@ public class CampaignController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<CampaignDto> getCampaignById( UUID id) {
+    public ApiResponse<CampaignDto> getCampaignById(@PathVariable("id") UUID id) {
         return ApiResponse.ok(campaignService.getCampaignById(id));
     }
 

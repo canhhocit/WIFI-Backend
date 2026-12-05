@@ -57,7 +57,7 @@ public class LocationController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<LocationDto> getLocationById( UUID id) {
+    public ApiResponse<LocationDto> getLocationById(@PathVariable("id") UUID id) {
         return ApiResponse.ok(locationService.getLocationById(id));
     }
 

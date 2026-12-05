@@ -41,7 +41,7 @@ public interface GuestSessionRepository extends JpaRepository<GuestSession, UUID
     @Query("SELECT s FROM GuestSession s LEFT JOIN FETCH s.location WHERE s.macAddress IN :macCandidates AND s.status = 'AUTHORIZED'")
     List<GuestSession> findAuthorizedByMacCandidates(@Param("macCandidates") java.util.Collection<String> macCandidates);
 
-    @Query("SELECT s FROM GuestSession s WHERE s.status = :status AND s.expiresAt <= :now")
+    @Query("SELECT s FROM GuestSession s LEFT JOIN FETCH s.location WHERE s.status = :status AND s.expiresAt <= :now ORDER BY s.expiresAt ASC")
     List<GuestSession> findSessionsToPassivate(@Param("status") SessionStatus status, @Param("now") Instant now);
 
     @Query("SELECT s FROM GuestSession s LEFT JOIN FETCH s.location l WHERE s.status = :status")

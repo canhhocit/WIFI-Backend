@@ -9,6 +9,7 @@ import com.wificaptive.verification.repository.RememberedDeviceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +32,12 @@ public class OtpVerificationService {
     private final RememberedDeviceRepository rememberedDeviceRepository;
     private final StringRedisTemplate stringRedisTemplate;
     private final Map<String, OtpEntry> otpStore = new ConcurrentHashMap<>();
+
+    @Value("${app.otp.dev-hint-enabled:false}")
+    private boolean devHintEnabled = false;
+
+    @Value("${app.otp.dev-bypass-enabled:false}")
+    private boolean devBypassEnabled = false;
 
     // High-performance In-Memory cache for remembered MAC check (Prevents cross-region DB/Redis calls on portal init)
     private final Map<String, CachedMacStatus> localMacCache = new ConcurrentHashMap<>();
@@ -103,7 +110,9 @@ public class OtpVerificationService {
         res.setSuccess(true);
         res.setMessage("Mã xác thực OTP đã được gửi đến số " + phone);
         res.setExpiresInSeconds(OTP_VALIDITY_SECONDS);
-        res.setTestCodeHint(code); // Exposed in simulation mode for ease of automated/manual testing
+        if (devHintEnabled) {
+            res.setTestCodeHint(code);
+        }
         return res;
     }
 
@@ -127,12 +136,12 @@ public class OtpVerificationService {
             }
         }
 
-        if (validCode == null && !"888999".equals(code)) {
+        boolean isDevBypass = devBypassEnabled && "888999".equals(code);
+        if (validCode == null && !isDevBypass) {
             throw new BadRequestException("Không tìm thấy yêu cầu OTP cho số điện thoại này hoặc mã đã hết hạn");
         }
 
-        // Support test master code '888999' or matching generated code
-        if (!code.equals(validCode) && !"888999".equals(code)) {
+        if (!code.equals(validCode) && !isDevBypass) {
             throw new BadRequestException("Mã xác thực OTP không chính xác");
         }
 

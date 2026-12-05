@@ -56,16 +56,16 @@ public class EmbeddedRadiusServer {
     @Autowired(required = false)
     private AccessLogRetentionService accessLogRetentionService;
 
-    @Value("${app.gateway.radius.enabled:true}")
+    @Value("${app.radius.enabled:${app.gateway.radius.enabled:${app.mesh-ap.radius.enabled:true}}}")
     private boolean radiusEnabled;
 
-    @Value("${app.gateway.radius.port:1812}")
+    @Value("${app.radius.port:${app.gateway.radius.port:${app.mesh-ap.radius.port:1812}}}")
     private int radiusAuthPort;
 
-    @Value("${app.gateway.radius.acct-port:1813}")
+    @Value("${app.radius.acct-port:${app.gateway.radius.acct-port:${app.mesh-ap.radius.acct-port:1813}}}")
     private int radiusAcctPort;
 
-    @Value("${app.gateway.radius.shared-secret:HaiPhongSecret@2026}")
+    @Value("${app.radius.shared-secret:${app.gateway.radius.shared-secret:${app.mesh-ap.radius.shared-secret:HaiPhongSecret@2026}}}")
     private String sharedSecret;
 
     private InternalRadiusServer server;
@@ -318,49 +318,64 @@ public class EmbeddedRadiusServer {
             Instant now = Instant.now();
 
             int sessionTimeoutSeconds = 7200;
+            boolean authorized = false;
 
             // 1. Fast-path Redis cache (~0.2ms, 0 PostgreSQL queries)
             CachedRadiusAuth cached = readFromRedis(cleanMac, now);
             if (cached != null) {
                 sessionTimeoutSeconds = cached.timeoutSeconds();
+                authorized = true;
             } else {
                 Instant negUntil = cleanMac.length() == 12 ? negativeAuthCache.get(cleanMac) : null;
-                if (negUntil == null || !negUntil.isAfter(now)) {
-                    Optional<GuestSession> matchedSession = Optional.empty();
-                    try {
-                        if (rawPassword != null && rawPassword.startsWith("sess_")) {
-                            matchedSession = sessionRepository.findBySessionToken(rawPassword.trim());
-                        }
-                        if (matchedSession.isEmpty() && cleanMac.length() == 12) {
-                            List<GuestSession> activeSessions = sessionRepository.findActiveAuthorizedByMacCandidates(
-                                    buildMacCandidates(cleanMac), now);
-                            if (!activeSessions.isEmpty()) {
-                                matchedSession = Optional.of(activeSessions.get(0));
-                            }
-                        }
-
-                        if (matchedSession.isPresent()) {
-                            GuestSession session = matchedSession.get();
-                            if (session.getExpiresAt() != null && session.getExpiresAt().isAfter(now)) {
-                                sessionTimeoutSeconds = (int) Duration.between(now, session.getExpiresAt()).getSeconds();
-                            }
-                            cacheAuthorizedSession(session.getMacAddress(), session.getExpiresAt());
-                        } else if (!cleanMac.matches("^[0-9a-f]{12}$")) {
-                            log.warn("[Embedded RADIUS] Rejecting Access-Request for '{}': invalid MAC format.", rawUserName);
-                            return new RadiusPacket(RadiusPacket.ACCESS_REJECT, request.getPacketIdentifier());
-                        } else {
-                            if (negativeAuthCache.size() >= MAX_NEGATIVE_AUTH_CACHE) {
-                                negativeAuthCache.entrySet().removeIf(e -> !e.getValue().isAfter(now));
-                                if (negativeAuthCache.size() >= MAX_NEGATIVE_AUTH_CACHE) {
-                                    negativeAuthCache.clear();
-                                }
-                            }
-                            negativeAuthCache.put(cleanMac, now.plusSeconds(NEGATIVE_AUTH_TTL_SECONDS));
-                        }
-                    } catch (Exception e) {
-                        log.warn("[Embedded RADIUS] Error evaluating session for '{}': {}", rawUserName, e.getMessage());
-                    }
+                if (negUntil != null && negUntil.isAfter(now)) {
+                    log.debug("[Embedded RADIUS] Rejecting Access-Request for '{}' (negative auth cache hit).", rawUserName);
+                    return new RadiusPacket(RadiusPacket.ACCESS_REJECT, request.getPacketIdentifier());
                 }
+
+                Optional<GuestSession> matchedSession = Optional.empty();
+                try {
+                    if (rawPassword != null && rawPassword.startsWith("sess_")) {
+                        matchedSession = sessionRepository.findBySessionToken(rawPassword.trim())
+                                .filter(s -> s.getStatus() == SessionStatus.AUTHORIZED
+                                        && (s.getExpiresAt() == null || s.getExpiresAt().isAfter(now)));
+                    }
+                    if (matchedSession.isEmpty() && cleanMac.length() == 12) {
+                        List<GuestSession> activeSessions = sessionRepository.findActiveAuthorizedByMacCandidates(
+                                buildMacCandidates(cleanMac), now);
+                        if (!activeSessions.isEmpty()) {
+                            matchedSession = Optional.of(activeSessions.get(0));
+                        }
+                    }
+
+                    if (matchedSession.isPresent()) {
+                        GuestSession session = matchedSession.get();
+                        if (session.getExpiresAt() != null && session.getExpiresAt().isAfter(now)) {
+                            sessionTimeoutSeconds = (int) Duration.between(now, session.getExpiresAt()).getSeconds();
+                        }
+                        cacheAuthorizedSession(session.getMacAddress(), session.getExpiresAt());
+                        authorized = true;
+                    } else if (!cleanMac.matches("^[0-9a-f]{12}$")) {
+                        log.warn("[Embedded RADIUS] Rejecting Access-Request for '{}': invalid MAC format.", rawUserName);
+                        return new RadiusPacket(RadiusPacket.ACCESS_REJECT, request.getPacketIdentifier());
+                    } else {
+                        if (negativeAuthCache.size() >= MAX_NEGATIVE_AUTH_CACHE) {
+                            negativeAuthCache.entrySet().removeIf(e -> !e.getValue().isAfter(now));
+                            if (negativeAuthCache.size() >= MAX_NEGATIVE_AUTH_CACHE) {
+                                negativeAuthCache.clear();
+                            }
+                        }
+                        negativeAuthCache.put(cleanMac, now.plusSeconds(NEGATIVE_AUTH_TTL_SECONDS));
+                        log.debug("[Embedded RADIUS] Rejecting Access-Request for '{}': no active authorized session.", rawUserName);
+                        return new RadiusPacket(RadiusPacket.ACCESS_REJECT, request.getPacketIdentifier());
+                    }
+                } catch (Exception e) {
+                    log.warn("[Embedded RADIUS] Error evaluating session for '{}', failing closed: {}", rawUserName, e.getMessage());
+                    return new RadiusPacket(RadiusPacket.ACCESS_REJECT, request.getPacketIdentifier());
+                }
+            }
+
+            if (!authorized) {
+                return new RadiusPacket(RadiusPacket.ACCESS_REJECT, request.getPacketIdentifier());
             }
 
             RadiusPacket response = new RadiusPacket(RadiusPacket.ACCESS_ACCEPT, request.getPacketIdentifier());

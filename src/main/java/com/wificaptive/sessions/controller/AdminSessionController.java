@@ -45,7 +45,7 @@ public class AdminSessionController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<GuestSessionDto> getSessionById( UUID id) {
+    public ApiResponse<GuestSessionDto> getSessionById(@PathVariable("id") UUID id) {
         return ApiResponse.ok(sessionService.getSessionById(id));
     }
 

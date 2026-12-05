@@ -31,7 +31,7 @@ public class IncidentController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<IncidentTicketDto> getTicketById( UUID id) {
+    public ApiResponse<IncidentTicketDto> getTicketById(@PathVariable("id") UUID id) {
         return ApiResponse.ok(ticketService.getTicketById(id));
     }
 

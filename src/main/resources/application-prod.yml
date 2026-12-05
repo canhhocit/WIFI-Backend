@@ -20,7 +20,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: ${SCHEDULER_POOL_SIZE:4}
+        size: ${SCHEDULER_POOL_SIZE:8}
   # Cụm Redis phân tán nội bộ (vm-cache-redis-01, 02, 03 / Kubernetes Service)
   data:
     redis:
@@ -33,7 +33,7 @@ spring:
 
   # Kết nối CSDL PostgreSQL 16 Primary (Active Master qua PgBouncer HA)
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres-ha-service.default.svc.cluster.local:5432/wifi_haiphong}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres-ha-service.default.svc.cluster.local:5432/wifi_haiphong?prepareThreshold=0}
     username: ${POSTGRES_USER:${SPRING_DATASOURCE_USERNAME:postgres}}
     password: ${POSTGRES_PASSWORD:${SPRING_DATASOURCE_PASSWORD:}}
     driver-class-name: org.postgresql.Driver
@@ -75,6 +75,9 @@ minio:
 
 app:
   deployment-site: ${WIFI_DEPLOYMENT_SITE:DC}
+  bootstrap:
+    admin:
+      enabled: ${ADMIN_BOOTSTRAP_ENABLED:false}
   gateway:
     gwn-cloud:
       sync-interval-ms: ${GWN_CLOUD_SYNC_INTERVAL_MS:300000}

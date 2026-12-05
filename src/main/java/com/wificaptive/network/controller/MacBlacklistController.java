@@ -53,7 +53,7 @@ public class MacBlacklistController {
 
     @PutMapping("/{id}/unblock")
     @PreAuthorize("@rbac.hasPermission('INCIDENTS', 'DELETE') or @rbac.hasPermission('INCIDENTS', 'EDIT')")
-    public ResponseEntity<ApiResponse<MacBlacklistDto>> unblock( UUID id) {
+    public ResponseEntity<ApiResponse<MacBlacklistDto>> unblock(@PathVariable("id") UUID id) {
         return ResponseEntity.ok(ApiResponse.ok(blacklistService.unblock(id)));
     }
 }

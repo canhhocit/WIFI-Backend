@@ -51,7 +51,7 @@ public class PortalTemplateController {
     }
 
     @GetMapping("/{id}/versions")
-    public ApiResponse<List<com.wificaptive.portal.template.dto.PortalTemplateVersionDto>> getVersions( UUID id) {
+    public ApiResponse<List<com.wificaptive.portal.template.dto.PortalTemplateVersionDto>> getVersions(@PathVariable("id") UUID id) {
         return ApiResponse.ok(service.getTemplateVersions(id));
     }
 

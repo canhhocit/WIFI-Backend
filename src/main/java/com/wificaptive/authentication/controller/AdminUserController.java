@@ -42,7 +42,7 @@ public class AdminUserController {
 
     @GetMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('USERS', 'VIEW')")
-    public ResponseEntity<ApiResponse<AdminUserDto>> getUserById( UUID id) {
+    public ResponseEntity<ApiResponse<AdminUserDto>> getUserById(@PathVariable("id") UUID id) {
         AdminUserDto user = adminUserService.getUserById(id);
         return ResponseEntity.ok(ApiResponse.ok(user));
     }
@@ -61,7 +61,7 @@ public class AdminUserController {
     @PutMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('USERS', 'EDIT')")
     public ResponseEntity<ApiResponse<AdminUserDto>> updateUser(
-             UUID id,
+            @PathVariable("id") UUID id,
             @Valid @RequestBody UpdateAdminUserRequest request,
             @AuthenticationPrincipal UserDetails principal
     ) {
@@ -73,7 +73,7 @@ public class AdminUserController {
     @PatchMapping("/{id}/toggle-status")
     @PreAuthorize("@rbac.hasPermission('USERS', 'EDIT')")
     public ResponseEntity<ApiResponse<AdminUserDto>> toggleUserStatus(
-             UUID id,
+            @PathVariable("id") UUID id,
             @AuthenticationPrincipal UserDetails principal
     ) {
         String username = principal != null ? principal.getUsername() : "SYSTEM";
@@ -84,7 +84,7 @@ public class AdminUserController {
     @PatchMapping("/{id}/unlock")
     @PreAuthorize("@rbac.hasPermission('USERS', 'EDIT')")
     public ResponseEntity<ApiResponse<AdminUserDto>> unlockUser(
-             UUID id,
+            @PathVariable("id") UUID id,
             @AuthenticationPrincipal UserDetails principal
     ) {
         String username = principal != null ? principal.getUsername() : "SYSTEM";
@@ -95,7 +95,7 @@ public class AdminUserController {
     @DeleteMapping("/{id}")
     @PreAuthorize("@rbac.hasPermission('USERS', 'DELETE')")
     public ResponseEntity<ApiResponse<Void>> deleteUser(
-             UUID id,
+            @PathVariable("id") UUID id,
             @AuthenticationPrincipal UserDetails principal
     ) {
         String username = principal != null ? principal.getUsername() : "SYSTEM";

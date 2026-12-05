@@ -29,7 +29,7 @@ public class LocationGroupController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<LocationGroupDto> getGroupById( UUID id) {
+    public ApiResponse<LocationGroupDto> getGroupById(@PathVariable("id") UUID id) {
         return ApiResponse.ok(groupService.getGroupById(id));
     }
 
@@ -41,20 +41,20 @@ public class LocationGroupController {
 
     @PreAuthorize("@rbac.hasPermission('LOCATIONS', 'EDIT')")
     @PutMapping("/{id}")
-    public ApiResponse<LocationGroupDto> updateGroup( UUID id, @Valid @RequestBody CreateLocationGroupRequest req) {
+    public ApiResponse<LocationGroupDto> updateGroup(@PathVariable("id") UUID id, @Valid @RequestBody CreateLocationGroupRequest req) {
         return ApiResponse.ok("Cập nhật nhóm điểm thành công", groupService.updateGroup(id, req));
     }
 
     @PreAuthorize("@rbac.hasPermission('LOCATIONS', 'DELETE')")
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> deleteGroup( UUID id) {
+    public ApiResponse<Void> deleteGroup(@PathVariable("id") UUID id) {
         groupService.deleteGroup(id);
         return ApiResponse.ok("Xóa nhóm điểm thành công", null);
     }
 
     @PreAuthorize("@rbac.hasPermission('LOCATIONS', 'EDIT')")
     @PostMapping("/{id}/assign")
-    public ApiResponse<LocationGroupDto> assignLocations( UUID id, @RequestBody List<UUID> locationIds) {
+    public ApiResponse<LocationGroupDto> assignLocations(@PathVariable("id") UUID id, @RequestBody List<UUID> locationIds) {
         return ApiResponse.ok("Gán điểm vào nhóm thành công", groupService.assignLocationsToGroup(id, locationIds));
     }
 }

@@ -23,7 +23,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: ${SCHEDULER_POOL_SIZE:4}
+        size: ${SCHEDULER_POOL_SIZE:8}
 
   data:
     redis:
@@ -58,6 +58,7 @@ spring:
     hibernate:
       ddl-auto: validate
     show-sql: false
+    open-in-view: false
     properties:
       "[hibernate.format_sql]": false
       "[hibernate.jdbc.time_zone]": UTC

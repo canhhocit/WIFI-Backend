@@ -176,25 +176,38 @@ public class StorageServiceImpl implements StorageService {
     public boolean delete(String fileUrl) {
         if (!StringUtils.hasText(fileUrl)) return false;
 
-        if (isMinioActive() && fileUrl.contains(minioProperties.getBucket())) {
-            try {
-                String bucket = minioProperties.getBucket();
-                int idx = fileUrl.indexOf(bucket);
-                String objectKey = fileUrl.substring(idx + bucket.length() + 1);
-                minioClient.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(objectKey).build());
-                log.info("Deleted object from MinIO: {}", objectKey);
-                return true;
-            } catch (Exception e) {
-                log.warn("Failed to delete object from MinIO: {}", e.getMessage());
+        if (isMinioActive()) {
+            String objectKey = null;
+            String bucket = minioProperties.getBucket();
+            if (fileUrl.startsWith("/uploads/")) {
+                objectKey = fileUrl.substring("/uploads/".length());
+            } else if (StringUtils.hasText(bucket) && fileUrl.contains(bucket + "/")) {
+                int idx = fileUrl.indexOf(bucket + "/");
+                objectKey = fileUrl.substring(idx + bucket.length() + 1);
+            }
+            if (StringUtils.hasText(objectKey)) {
+                try {
+                    String sanitizedKey = sanitizeObjectKey(objectKey);
+                    minioClient.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(sanitizedKey).build());
+                    log.info("Deleted object from MinIO: {}", sanitizedKey);
+                    return true;
+                } catch (Exception e) {
+                    log.warn("Failed to delete object from MinIO: {}", e.getMessage());
+                }
             }
         }
 
-        // Local deletion
+        // Local deletion with path-traversal guard
         if (fileUrl.startsWith("/uploads/")) {
             try {
                 String relPath = fileUrl.substring("/uploads/".length());
-                Path p = Paths.get(baseUploadDir, relPath).toAbsolutePath().normalize();
-                return Files.deleteIfExists(p);
+                Path base = Paths.get(baseUploadDir).toAbsolutePath().normalize();
+                Path resolved = base.resolve(relPath).normalize();
+                if (!resolved.startsWith(base)) {
+                    log.warn("Blocked path traversal attempt in local delete: {}", fileUrl);
+                    return false;
+                }
+                return Files.deleteIfExists(resolved);
             } catch (Exception e) {
                 log.warn("Failed to delete local file: {}", e.getMessage());
             }

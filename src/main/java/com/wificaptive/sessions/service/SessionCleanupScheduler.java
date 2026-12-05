@@ -34,7 +34,7 @@ public class SessionCleanupScheduler {
     // Chạy dọn dẹp mỗi 60 giây (thay vì 5 giây) để tránh khóa bảng và giảm tải I/O Database
     @Scheduled(fixedDelay = 60000, initialDelay = 15000)
     public void cleanupExpiredSessions() {
-        lockService.runWithLock("scheduler:session-cleanup", Duration.ofSeconds(50), () -> {
+        lockService.runWithLock("scheduler:session-cleanup", Duration.ofMinutes(3), () -> {
             try {
                 int expired = sessionService.checkAndExpireSessions();
                 if (expired > 0) {

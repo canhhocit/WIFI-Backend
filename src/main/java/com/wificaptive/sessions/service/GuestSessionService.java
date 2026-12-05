@@ -172,20 +172,32 @@ public class GuestSessionService {
         return GuestSessionDto.from(updated);
     }
 
-    @Transactional
+    private static final int EXPIRE_BATCH_LIMIT = 200;
+
     public int checkAndExpireSessions() {
         Instant now = Instant.now();
-        List<GuestSession> expiredSessions = sessionRepository.findSessionsToPassivate(SessionStatus.AUTHORIZED, now);
+        List<GuestSession> allExpired = sessionRepository.findSessionsToPassivate(SessionStatus.AUTHORIZED, now);
 
-        if (expiredSessions.isEmpty()) {
+        if (allExpired.isEmpty()) {
             return 0;
         }
 
-        log.info("Processing {} expired guest sessions...", expiredSessions.size());
-        int count = 0;
-        List<GuestSession> toUpdate = new java.util.ArrayList<>();
-        List<com.wificaptive.network.entity.AccessLogRetention> batchLogs = new java.util.ArrayList<>();
+        List<GuestSession> expiredSessions = allExpired.size() > EXPIRE_BATCH_LIMIT
+                ? allExpired.subList(0, EXPIRE_BATCH_LIMIT)
+                : allExpired;
 
+        if (allExpired.size() > EXPIRE_BATCH_LIMIT) {
+            log.info("Processing batch of {} / {} expired guest sessions (capped per run)...",
+                    expiredSessions.size(), allExpired.size());
+        } else {
+            log.info("Processing {} expired guest sessions...", expiredSessions.size());
+        }
+
+        int count = 0;
+        List<GuestSession> toUpdate = new java.util.ArrayList<>(expiredSessions.size());
+        List<com.wificaptive.network.entity.AccessLogRetention> batchLogs = new java.util.ArrayList<>(expiredSessions.size());
+
+        // Perform gateway HTTP revocations OUTSIDE any DB transaction so HikariCP connections are never held during network I/O
         for (GuestSession session : expiredSessions) {
             try {
                 gatewayAdapter.revokeSession(

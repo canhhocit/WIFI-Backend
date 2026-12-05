@@ -36,14 +36,14 @@ public class DeviceController {
 
     /** Chi tiết thiết bị khách: lịch sử phiên cổng chào + câu trả lời khảo sát (gắn theo MAC). */
     @GetMapping("/{id}/detail")
-    public ApiResponse<java.util.Map<String, Object>> getDeviceDetail( UUID id) {
+    public ApiResponse<java.util.Map<String, Object>> getDeviceDetail(@PathVariable("id") UUID id) {
         return ApiResponse.ok(deviceService.getDeviceDetail(id));
     }
 
     @PreAuthorize("@rbac.hasPermission('DEVICES', 'EDIT')")
     @PatchMapping("/{id}/block")
     public ApiResponse<DeviceDto> toggleBlockDevice(
-             UUID id,
+            @PathVariable("id") UUID id,
             @RequestParam boolean blocked,
             @AuthenticationPrincipal UserPrincipal principal) {
         DeviceDto dto = deviceService.toggleBlockDevice(id, blocked, principal != null ? principal.getUsername() : "admin");

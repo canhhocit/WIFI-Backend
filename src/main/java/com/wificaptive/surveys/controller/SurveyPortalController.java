@@ -20,13 +20,13 @@ public class SurveyPortalController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<SurveyDto> getSurveyForGuest( UUID id) {
+    public ApiResponse<SurveyDto> getSurveyForGuest(@PathVariable("id") UUID id) {
         return ApiResponse.ok(surveyService.getSurveyWithDetails(id));
     }
 
     @PostMapping("/{id}/submit")
     public ApiResponse<SurveyResponseDto> submitSurveyResponse(
-             UUID id,
+            @PathVariable("id") UUID id,
             @Valid @RequestBody SurveyResponseSubmitRequest req) {
         return ApiResponse.ok("Gửi phản hồi khảo sát thành công. Cảm ơn quý khách!", surveyService.submitResponse(id, req));
     }

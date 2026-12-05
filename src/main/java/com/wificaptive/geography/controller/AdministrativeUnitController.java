@@ -40,7 +40,7 @@ public class AdministrativeUnitController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<AdminUnitDto>> getById( UUID id) {
+    public ResponseEntity<ApiResponse<AdminUnitDto>> getById(@PathVariable("id") UUID id) {
         return ResponseEntity.ok(ApiResponse.ok(unitService.getById(id)));
     }
 
